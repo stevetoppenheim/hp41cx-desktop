@@ -1,0 +1,21 @@
+const fs=require('fs');const vm=require('vm');
+const msgs=[];const self={postMessage:m=>msgs.push(m)};
+const ctx={self,performance:{now:()=>Number(process.hrtime.bigint())/1e6},setTimeout,clearTimeout,console,Date,Math,Uint8Array,Uint16Array,Int8Array,JSON,Object,Array,String,Number,Error,Set,Map,btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary')};
+vm.createContext(ctx);
+for(const f of ['charset.js','nut.js','programs.js','worker-main.js']) vm.runInContext(fs.readFileSync(require('path').join(__dirname,'..','src')+'/'+f,'utf8'),ctx);
+const rom=fs.readFileSync((process.env.HP41_ROM||require('path').join(__dirname,'..','roms','41cx.mod')));
+const send=d=>self.onmessage({data:d}); const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const last=t=>[...msgs].reverse().find(m=>m.type===t);
+(async()=>{
+ send({cmd:'init',roms:[{name:'m',bytes:rom.buffer.slice(rom.byteOffset,rom.byteOffset+rom.length)}],settings:{speed:1}});
+ await wait(4000); send({cmd:'tap',codes:[0xc3]}); await wait(500);
+ send({cmd:'import',text:'LBL "HYP"\nX^2\nEND\n'}); await wait(4000);
+ send({cmd:'programs'}); await wait(200); console.log('before', JSON.stringify(last('programs').list.map(p=>p.name)));
+ send({cmd:'save',id:1}); await wait(200); const st=JSON.parse(JSON.stringify(last('state').state));
+ send({cmd:'reset'}); await wait(4000);
+ send({cmd:'programs'}); await wait(200); console.log('after reset', JSON.stringify(last('programs').list.map(p=>p.name)));
+ send({cmd:'loadMemory',state:st}); await wait(1500);
+ console.log('err', JSON.stringify(last('progError')), 'loaded', !!last('memoryLoaded'));
+ send({cmd:'programs'}); await wait(200); console.log('after restore', JSON.stringify(last('programs').list.map(p=>p.name)));
+ process.exit(0);
+})();

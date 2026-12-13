@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>HP-41CX Desktop Calculator: User Guide</title>
+<style>
+@page{size:Letter;margin:18mm 17mm 18mm 17mm}
+body{font:10.5pt/1.5 "Segoe UI",Arial,Helvetica,sans-serif;color:#1c1b19;margin:0}
+h1{font-size:26pt;line-height:1.1;margin:0 0 6pt}
+h2{font-size:15pt;margin:20pt 0 6pt;padding-top:6pt;border-top:2px solid #e0a32a;break-after:avoid}
+h3{font-size:11.5pt;margin:12pt 0 4pt;break-after:avoid}
+p,li{margin:4pt 0}
+ol,ul{padding-left:18pt;margin:4pt 0}
+code,kbd{font:9.5pt Consolas,"Cascadia Mono",monospace}
+kbd{border:1px solid #bbb;border-bottom-width:2px;border-radius:3px;padding:0 3px;background:#f6f5f2}
+pre{font:9.5pt/1.4 Consolas,monospace;background:#f6f5f2;border:1px solid #e2ded5;border-radius:6px;padding:8pt 10pt;break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:6pt 0;break-inside:auto}
+td,th{border-bottom:1px solid #e2ded5;padding:4pt 6pt;text-align:left;vertical-align:top;font-size:10pt}
+th{background:#f6f5f2}
+tr{break-inside:avoid}
+.cover{height:235mm;display:flex;flex-direction:column;justify-content:center;break-after:page}
+.cover .sub{font-size:13pt;color:#555;margin-bottom:18pt}
+.brand{display:flex;align-items:center;gap:10pt;margin-bottom:22pt}
+.brand svg{width:44pt;height:44pt}
+.brand span{font:700 16pt Arial;color:#c9820a}
+.note{background:#fff6e3;border-left:4px solid #e0a32a;padding:6pt 10pt;margin:8pt 0;break-inside:avoid}
+.warn{background:#fdecea;border-left:4px solid #c0392b;padding:6pt 10pt;margin:8pt 0;break-inside:avoid}
+figure{margin:8pt 0;text-align:center;break-inside:avoid}
+figure img{max-width:100%;border:1px solid #ddd;border-radius:6px}
+figcaption{font-size:9pt;color:#666;margin-top:3pt}
+.two{display:flex;gap:14pt;align-items:flex-start}
+.two>*{flex:1}
+.toc li{margin:2pt 0}
+.small{font-size:9pt;color:#555}
+</style></head><body>
+
+<section class="cover">
+  <div class="brand"><svg viewBox="0 0 36 36"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7c35a"/><stop offset="1" stop-color="#e08a12"/></linearGradient></defs><rect width="36" height="36" rx="8.6" fill="url(#g)"/><path d="M12.6 16.9V12.9a5.4 5.7 0 0 1 10.8 0v4" fill="none" stroke="#1a2230" stroke-width="3.06" stroke-linecap="round"/><rect x="9" y="16.2" width="18" height="12.96" rx="2.16" fill="#1a2230"/><circle cx="18" cy="21.6" r="1.62" fill="#f2a93b"/><rect x="17.35" y="21.6" width="1.3" height="3.6" fill="#f2a93b"/></svg><span>CryptSecure</span></div>
+  <h1>HP-41CX Desktop Calculator</h1>
+  <div class="sub">User guide · version 1.0.0 · for Windows with Google Chrome or Microsoft Edge</div>
+  <div class="two">
+    <div>
+      <p>This is an HP-41CX on your desktop. It runs HP's original HP-41CX ROM, which is built in (personal copy) or installed automatically on first start, so there is nothing to set up. An emulation of the 41's own processor runs HP's software, so every key, function, program, alarm and error message behaves the way your calculator does.</p>
+      <p>It opens in its own small window with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> from any program, can float above Excel or Word, shows the whole stack, copies and pastes numbers, and saves and loads programs.</p>
+      <h3>Contents</h3>
+      <ol class="toc">
+        <li>What's in the zip</li><li>Install (Chrome or Edge)</li><li>First start: the HP-41CX ROM installs itself</li>
+        <li>Everyday use</li><li>Keyboard shortcuts</li><li>Stack view, copy and paste</li>
+        <li>Floating on top of other windows</li><li>Programs: save and load</li><li>Memory backups</li>
+        <li>Plug-in modules</li><li>Settings</li><li>The single-file version</li>
+        <li>Updating and uninstalling</li><li>Troubleshooting</li><li>Credits and licence</li>
+      </ol>
+    </div>
+    <figure style="flex:0 0 46%"><img src="img/calculator.png" alt="The calculator window"><figcaption>The calculator window</figcaption></figure>
+  </div>
+</section>
+
+<h2>1. What's in the zip</h2>
+<table>
+<tr><th>Item</th><th>What it is</th></tr>
+<tr><td><code>HP41CX-extension</code> folder</td><td>The browser extension. This is the one to install (section 2).</td></tr>
+<tr><td><code>HP41CX.html</code></td><td>The same calculator as a single file you can double-click. Handy as a spare or on another PC (section 12).</td></tr>
+<tr><td><code>HP41CX User Guide.pdf</code></td><td>This guide.</td></tr>
+<tr><td><code>README.txt</code></td><td>A one-page quick start.</td></tr>
+<tr><td><code>COPYING.txt</code></td><td>The GPL-3.0 licence for the emulator code.</td></tr>
+</table>
+<div class="note">The public download doesn't include the HP-41 ROM (it is HP's software); instead the calculator fetches it automatically on first start (section 3). The <b>personal copy</b> (file name ending <code>PERSONAL-with-ROM</code>) has the ROM built in and works offline from the first click. It is for the owner's own use only: don't publish or share it.</div>
+
+<h2>2. Install (Chrome or Edge)</h2>
+<p>You need Windows 10 or 11 with an up-to-date Google Chrome or Microsoft Edge. (It also works on a Mac or Linux with Chrome or Edge.)</p>
+<ol>
+<li><b>Unzip</b> the download to a folder you'll keep, for example <code>Documents\HP41CX</code>. Don't leave it in the Downloads folder if you clean that out: the browser runs the extension from this folder.</li>
+<li><b>Open the extensions page.</b> In Chrome type <code>chrome://extensions</code> in the address bar; in Edge type <code>edge://extensions</code>.</li>
+<li><b>Turn on Developer mode.</b> Chrome: the switch at the top right. Edge: the switch in the left-hand panel.</li>
+<li><b>Click "Load unpacked"</b> and choose the <code>HP41CX-extension</code> folder (the folder that contains <code>manifest.json</code>). "HP-41CX Desktop Calculator" appears in the list.</li>
+<li><b>Pin it.</b> Click the puzzle-piece icon on the toolbar, then the pin next to "HP-41CX Desktop Calculator". The calculator icon now stays on the toolbar.</li>
+<li><b>Make the shortcut work from any program.</b> Go to <code>chrome://extensions/shortcuts</code> (Edge: <code>edge://extensions/shortcuts</code>). Next to "Open or bring forward the calculator" you'll see <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>. Set the drop-down beside it to <b>Global</b>.</li>
+</ol>
+<div class="note">Because it's installed in Developer mode rather than from the Chrome Web Store, the browser may occasionally remind you that a developer extension is installed. That's expected; keep it enabled.</div>
+
+<h2>3. First start: the HP-41CX ROM installs itself</h2>
+<div class="two">
+<div>
+<p>Click the calculator icon (or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>). There is nothing to set up.</p>
+<ul>
+<li><b>Personal copy (ROM built in).</b> The HP-41CX ROM is inside the extension. The calculator starts as a genuine HP-41CX straight away, even offline.</li>
+<li><b>Public download.</b> On the very first start the calculator fetches the HP-41CX ROM (<code>41cx.mod</code>, 32 KB) once from the open-source Nonpareil project on GitHub. It shows <b>HP-41CX ROM installed</b> and is ready, showing <b>0.0000</b>. From then on the ROM is stored in your browser and no further download happens.</li>
+</ul>
+<p>Either way, memory, programs and the clock are kept between sessions.</p>
+<h3>Basic mode (if the ROM can't be fetched)</h3>
+<p>If the first start happens offline, the calculator opens in <b>Basic mode</b> instead of waiting, and the toolbar shows a <b>Load ROM</b> button. The built-in engine follows the HP-41's rules: RPN stack with automatic lift, LASTx, every function on the keyboard and its gold shifted functions, <code>STO</code>/<code>RCL</code> with register arithmetic, FIX/SCI/ENG, DEG/RAD/GRAD, flags, Σ+ statistics, ALPHA, and <code>XEQ</code> by name for the common functions.</p>
+<p>Programs, CATALOG, key assignments (ASN), Extended Functions and the time and alarm functions need the real ROM. Use one and the display shows <b>NEEDS ROM</b>, and the <b>Load ROM</b> button pulses.</p>
+<h3>Load the ROM by hand</h3>
+<ol>
+<li>Click <b>Load ROM</b> on the toolbar (or ☰ menu → <b>Load ROM…</b>).</li>
+<li>Click <b>Get the ROM for me</b> when you're online, or click <b>Choose ROM file…</b> and pick one system <b>.MOD</b> (<code>41cx.mod</code> or <code>NUT-CX.MOD</code>) or the six <b>.ROM</b> files together (<code>NUT0</code>, <code>NUT1</code>, <code>NUT2</code>, <code>XFUNS3</code>, <code>TIME</code>, <code>XFUNS5</code>). You can also drag them onto the calculator.</li>
+</ol>
+<p>To go back to Basic mode on purpose, use ☰ menu → <b>Remove</b>; the calculator then won't fetch the ROM again by itself. Basic mode keeps its own memory.</p>
+<p class="small">If you saved the ROM from GitHub with "Save link as…", you may have saved the web page instead of the file. The calculator recognises this and tells you.</p>
+</div>
+<figure style="flex:0 0 40%"><img src="img/first_start.png" alt="First start: the calculator shows 0.0000 and the message HP-41CX ROM installed"><figcaption>First start: the ROM installs itself and the calculator is ready</figcaption></figure>
+</div>
+
+<h2>4. Everyday use</h2>
+<ul>
+<li><b>Click the keys</b> just like the real calculator. The gold labels are the shifted functions (press the gold key first). The blue letters are what each key types in ALPHA mode.</li>
+<li><b>Hold a key</b> with the mouse to see the function's name, as on the real HP-41; keep holding until <b>NULL</b> to cancel it.</li>
+<li><b>Or type</b> on your PC keyboard (section 5).</li>
+<li><b>Continuous Memory:</b> everything is saved automatically as you go: the stack, registers, programs, key assignments, flags, alarms and X-Memory. Close the window whenever you like.</li>
+<li><b>ON</b> turns the calculator off and on like the real one; nothing is lost.</li>
+<li><b>ROM mode vs Basic mode:</b> everything below describes the calculator with the HP-41CX ROM loaded. Basic mode covers the keyboard functions (section 3).</li>
+<li><b>The clock</b> keeps the PC's time and date (<code>XEQ TIME</code>, <code>DATE</code>, <code>CLOCK</code>), and alarms ring even while the window is behind other programs, as long as the window is open.</li>
+</ul>
+
+<h2>5. Keyboard shortcuts</h2>
+<p>The rule is simple: <b>each blue letter is also the PC key</b> for that calculator key (H = SIN, K = XEQ, L = STO, M = RCL…). In ALPHA mode, letters type letters.</p>
+<table>
+<tr><th>PC key</th><th>Calculator key</th></tr>
+<tr><td><kbd>0</kbd>–<kbd>9</kbd> <kbd>.</kbd> <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd></td><td>Digits, decimal point and arithmetic (the numeric keypad works too)</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>ENTER↑ (in ALPHA mode: leaves ALPHA)</td></tr>
+<tr><td><kbd>Backspace</kbd> <kbd>Esc</kbd> <kbd>Delete</kbd></td><td>← (correct the entry, clear X)</td></tr>
+<tr><td><kbd>Tab</kbd></td><td>Gold shift key</td></tr>
+<tr><td><kbd>_</kbd> or <kbd>~</kbd></td><td>CHS (change sign)</td></tr>
+<tr><td><kbd>^</kbd> / <kbd>%</kbd></td><td>yˣ / %</td></tr>
+<tr><td><kbd>Space</kbd></td><td>R/S (in ALPHA mode: a space)</td></tr>
+<tr><td><kbd>↓</kbd> / <kbd>↑</kbd></td><td>SST / BST</td></tr>
+<tr><td><kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>USER, PRGM, ALPHA</td></tr>
+<tr><td><kbd>A</kbd>–<kbd>Z</kbd></td><td>The key with that blue letter (in ALPHA mode, the letter)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Copy X (full precision) to the clipboard</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Type the clipboard in: a number goes into X; in ALPHA mode, text goes into ALPHA; a whole program listing is keyed in as a program</td></tr>
+</table>
+<p>Example: <code>XEQ "TIME"</code> is <kbd>K</kbd> <kbd>F4</kbd> <kbd>T</kbd><kbd>I</kbd><kbd>M</kbd><kbd>E</kbd> <kbd>Enter</kbd>. The keyboard button on the toolbar shows this table at any time.</p>
+
+<h2>6. Stack view, copy and paste</h2>
+<div class="two">
+<div>
+<p>Click <b>Stack</b> on the toolbar to show T, Z, Y, X, LASTx and the ALPHA register beside the calculator. The values are shown to the full 10 digits the HP-41 holds internally, whatever FIX, SCI or ENG shows on the display. In the extension window, the window widens to make room.</p>
+<ul>
+<li>The copy button beside each line copies that value.</li>
+<li><kbd>Ctrl</kbd>+<kbd>C</kbd> copies X, ready to paste into an Excel cell.</li>
+<li>Copy a cell in Excel and press <kbd>Ctrl</kbd>+<kbd>V</kbd> in the calculator: the number is keyed into X. Thousands separators, a decimal comma (<code>3,5</code>), currency signs, <code>(42)</code> for −42 and exponents like <code>6.02E23</code> are all understood.</li>
+</ul>
+</div>
+<figure style="flex:0 0 52%"><img src="img/stack.png" alt="Stack view"><figcaption>The stack view beside the calculator</figcaption></figure>
+</div>
+
+<h2>7. Floating on top of other windows</h2>
+<p>Click <b>On top</b> on the toolbar. The calculator moves into a small floating window that stays above Excel, Word and everything else; resize it by dragging its edge. Close the floating window to put the calculator back in its normal window. The keyboard shortcuts work in the floating window too.</p>
+<p class="small">"On top" needs a current Chrome or Edge (version 116 or later). If the button isn't shown, update the browser.</p>
+
+<h2>8. Programs: save and load</h2>
+<div class="two">
+<div>
+<p>Click <b>Programs</b> on the toolbar. Programs need the HP-41CX ROM (section 3). The panel lists every program in the calculator, with:</p>
+<ul>
+<li><b>.txt</b>: save that program as a text listing you can read, print, edit or email;</li>
+<li><b>.raw</b>: save it in the standard <code>.raw</code> format used by V41, Free42 and the SwissMicros DM41X;</li>
+<li><b>Copy</b>: copy the listing to the clipboard;</li>
+<li><b>Save all as listing</b>: every program in one text file.</li>
+</ul>
+<p>To <b>load</b> a program, click <b>Load .txt or .raw file…</b>, drop the file on the calculator, paste a listing into the box and click <b>Key in this listing</b>, or just press <kbd>Ctrl</kbd>+<kbd>V</kbd> with a listing on the clipboard. The calculator keys the program in itself, line by line, after the programs already in memory, exactly as you would by hand. That's why a loaded program is always valid HP-41 code.</p>
+</div>
+<figure style="flex:0 0 44%"><img src="img/programs.png" alt="Programs panel"><figcaption>The Programs panel</figcaption></figure>
+</div>
+<h3>Listing format</h3>
+<p>One instruction per line, written as the calculator displays it. Line numbers are optional. For example:</p>
+<pre>01 LBL "HYP"
+02 X^2
+03 X&lt;&gt;Y
+04 X^2
+05 +
+06 SQRT
+07 END</pre>
+<ul>
+<li>Text lines in quotes: <code>"RESULT="</code>; append text with <code>├"MORE"</code> (or <code>&gt;"MORE"</code>).</li>
+<li>Registers and stack: <code>STO 05</code>, <code>ST+ IND 05</code>, <code>RCL X</code>, <code>VIEW L</code>.</li>
+<li>Labels: <code>LBL 01</code>, <code>LBL A</code>, <code>GTO 01</code>, <code>XEQ "SQ"</code>, <code>GTO IND 03</code>.</li>
+<li>Common spellings are accepted: <code>X≠Y?</code> or <code>X#Y?</code>, <code>√X</code> or <code>SQRT</code>, <code>X²</code> or <code>X^2</code>, <code>ENTER</code> or <code>ENTER^</code>, <code>R↓</code> or <code>RDN</code>, <code>Σ+</code> or <code>SUM+</code>.</li>
+<li>CX, Extended Functions, Time and plug-in module functions are written by name: <code>ALENG</code>, <code>XYZALM</code>, <code>CLKEYS</code>.</li>
+</ul>
+<p>If a line can't be keyed in, nothing is changed and the message names the line, for example <i>Line 7: unknown function "SQRTT"</i>.</p>
+<div class="note"><b>One HP-41 quirk to know:</b> a program label with the same name as a built-in function hides that function. If a listing has <code>LBL "FACT"</code> and also uses the <code>FACT</code> function, the real calculator would key in a call to the program instead. The loader spots this and asks you to rename the label.</div>
+<p class="small">Synthetic instructions, which can't be keyed in on a real HP-41 either, can't be loaded from a listing. Keep them in a memory backup (section 9), which preserves memory exactly.</p>
+
+<h2>9. Memory backups</h2>
+<p>A backup is one <code>.h41</code> file holding the complete calculator: programs, data registers, flags, key assignments, X-Memory files, alarms and the stack.</p>
+<ul>
+<li><b>Save:</b> Programs → <b>Save backup (.h41)</b>. The file goes to your Downloads folder, named with today's date.</li>
+<li><b>Restore:</b> Programs → <b>Restore backup…</b> (or drop the <code>.h41</code> file on the calculator). The calculator returns exactly to the saved state. A backup made with the ROM loaded restores with the ROM loaded; one made in Basic mode restores in Basic mode.</li>
+</ul>
+<div class="warn"><b>Make a backup before</b> removing the extension, resetting the browser, clearing browsing data or moving to another PC. Continuous Memory lives inside the browser, so those actions erase it.</div>
+
+<h2>10. Plug-in modules</h2>
+<p>Like the four ports on your calculator, you can plug in application modules from <code>.MOD</code> files, such as the Math Pac or the HP-41 Advantage (the HP-41CX ROM must be loaded first). Open the <b>…</b> menu, click <b>Add module or ROM…</b> and choose the <code>.MOD</code> file, or drop it on the calculator. It goes into the next free port and stays installed. To unplug it, click <b>Remove</b> next to it in the same list.</p>
+<p><b>Where to find module files.</b> Module images are HP's copyrighted software, so none are included. If you own the physical module, as many HP-41 owners do, the HP-41 community archives carry <code>.MOD</code> files for personal use: Warren Furlow's HP-41 archive (hp41.org), which also hosts the V41 emulator's module library, and J-F Garnier's Emu41 page (jeffcalc.hp41.eu/emu41), which includes the Advantage module.</p>
+<p class="small">Modules that drive extra hardware (printer, card reader, HP-IL, wand) can be loaded, but the hardware itself isn't emulated, so their printing and I/O functions won't produce output.</p>
+
+<h2>11. Settings</h2>
+<div class="two">
+<div>
+<p>Click <b>…</b> on the toolbar.</p>
+<table>
+<tr><td><b>Speed</b></td><td><b>Real</b> runs at the HP-41's own speed (recommended: pauses, beeps and key timing behave as on the calculator). 2×, 10× and Max run programs faster. Typing and pasting always go at full speed.</td></tr>
+<tr><td><b>Sound</b></td><td>Turns BEEP, TONE and alarm sounds on or off.</td></tr>
+<tr><td><b>Keep clock in step</b></td><td>Sets the calculator's clock to the PC's time each time it starts. Turn off if you set the time yourself with SETIME/SETDATE. <b>Set clock now</b> syncs immediately.</td></tr>
+<tr><td><b>PRGM opens your own program memory</b></td><td>On (default): if a plug-in module&#39;s program was stopped part-way, PRGM first does GTO . . so you land at <b>00 REG</b>, ready to program. Off: exactly like a real HP-41, PRGM shows the module&#39;s program, and keying a step there shows <b>ROM</b>.</td></tr>
+<tr><td><b>Two extra X-Memory modules</b></td><td>Adds the two X-Memory modules an HP-41CX could hold, for the maximum Extended Memory.</td></tr>
+<tr><td><b>Copy X</b></td><td>Same as <kbd>Ctrl</kbd>+<kbd>C</kbd>.</td></tr>
+<tr><td><b>Clear…</b></td><td>MEMORY LOST: erases everything (asks to confirm). Make a backup first if in doubt.</td></tr>
+<tr><td><b>Load ROM…</b></td><td>Opens the Load ROM panel (section 3).</td></tr>
+<tr><td><b>Remove the ROMs</b></td><td>Forgets the ROMs and the HP-41CX memory in this browser and returns to Basic mode.</td></tr>
+</table>
+</div>
+<figure style="flex:0 0 40%"><img src="img/settings.png" alt="Settings"><figcaption>Settings</figcaption></figure>
+</div>
+
+<h2>12. The single-file version</h2>
+<p><code>HP41CX.html</code> is the same calculator in one file. Double-click it to open it in your browser, load the ROM once, and use it as described above. Differences from the extension: it opens in a normal browser tab, and the <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> shortcut isn't available. Its memory is separate from the extension's; use a backup file to move between them.</p>
+
+<h2>13. Updating and uninstalling</h2>
+<ul>
+<li><b>Update:</b> make a backup, replace the files in your <code>HP41CX-extension</code> folder with the new ones, then click the reload arrow on the extension's card in <code>chrome://extensions</code>. Your memory and ROM are kept, even if you move the folder.</li>
+<li><b>Uninstall:</b> make a backup if you want to keep your programs, then click <b>Remove</b> on the extension's card.</li>
+</ul>
+
+<h2>14. Troubleshooting</h2>
+<table>
+<tr><th>What you see</th><th>What to do</th></tr>
+<tr><td>The toolbar shows <b>Load ROM</b> (Basic mode)</td><td>The first start was offline, or you chose Remove. Click Load ROM → Get the ROM for me. If browsing data was cleared, restore your latest backup afterwards.</td></tr>
+<tr><td>Keying a program step shows <b>ROM</b></td><td>Only with Settings &rsaquo; <b>PRGM opens your own program memory</b> switched off: a plug-in module&#39;s program (for example the Advantage matrix editor) was stopped part-way, and its steps can&#39;t be changed, as on a real HP-41. Press PRGM, then <b>GTO . .</b> (gold key, RCL, <kbd>.</kbd> twice), then PRGM: you&#39;re at <b>00 REG</b>.</td></tr>
+<tr><td>The display says <b>NEEDS ROM</b></td><td>That feature (programs, CATALOG, ASN, time functions) needs the HP-41CX ROM. Click <b>Load ROM</b>.</td></tr>
+<tr><td>The ROM won't download</td><td>The automatic download and "Get the ROM for me" need an internet connection to github.com. If your network blocks it, download <code>41cx.mod</code> on another PC from github.com/brouhaha/nonpareil (folder <code>ncd/41c</code>) and use Choose ROM file.</td></tr>
+<tr><td>Keys don't respond to the PC keyboard</td><td>Click once on the calculator window so it has the focus. If a panel (Settings, Programs, Keyboard) is open, close it.</td></tr>
+<tr><td>"The calculator is open in another window"</td><td>Only one copy runs at a time so memory can't get mixed up. Click <b>Use it here</b>, or switch to the other window.</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> does nothing from Excel</td><td>Chrome or Edge must be running (it can be minimised). Check the shortcut is set to <b>Global</b> (section 2, step 6). If another program uses the same keys, choose another <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+digit.</td></tr>
+<tr><td>No "On top" button</td><td>Update Chrome or Edge (version 116 or later).</td></tr>
+<tr><td>No beep</td><td>Turn on Sound in Settings. Browsers only allow sound after your first click or key press in the window.</td></tr>
+<tr><td>The time is wrong</td><td>Settings → <b>Set clock now</b>, and leave "Keep clock in step" on.</td></tr>
+<tr><td>A program won't load</td><td>The message names the line. Fix that line (spelling, or a character a 41 can't type) and load it again.</td></tr>
+<tr><td>A program runs forever</td><td>Press <kbd>R/S</kbd> (or <kbd>Space</kbd>) to stop it, as on the calculator.</td></tr>
+<tr><td>The calculator seems stuck</td><td>Press <kbd>←</kbd> or <kbd>R/S</kbd>. If that doesn't help, close and reopen the window: memory is kept.</td></tr>
+</table>
+
+<h2>15. Credits and licence</h2>
+<p>The emulator code is released under the GNU General Public License version 3 (see <code>COPYING.txt</code>). Its processor, display and timer emulation is a JavaScript port of Eric Smith's Nonpareil simulator. The HP-41 ROM software is © Hewlett-Packard and is not part of the public release; it is fetched from the Nonpareil project on first start. HP-41, HP-41CX and HP are trademarks of HP Inc.; this project is a personal tribute and is not affiliated with HP. The CryptSecure insignia is used with its owner's permission.</p>
+</body></html>

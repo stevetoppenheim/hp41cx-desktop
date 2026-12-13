@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HP-41CX emulator</title>
+<meta name="claude:search" content="A desktop HP-41CX calculator emulator that runs the original HP-41 system ROMs on a cycle-level Nut CPU emulation. You click the RPN keyboard or type on your PC keyboard, can show the X Y Z T stack and Alpha register beside it, paste numbers in and copy results out. Looks like a dark handheld calculator with a grey 14-segment LCD; also known as an RPN programmable calculator simulator.">
+<!--CSS-->
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <div class="title">HP-41CX <small id="model"></small></div>
+    <button class="tb rom" id="bLoadRom" hidden title="Load the HP-41CX ROM for programs and the full 41CX">
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Load ROM</span></button>
+    <button class="tb" id="bStack" aria-pressed="false" title="Show the stack (T Z Y X LASTx) and Alpha register">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="16" width="16" height="4" rx="1"/></svg><span class="lbl">Stack</span></button>
+    <button class="tb" id="bPin" aria-pressed="false" hidden title="Float the calculator above all other windows (Excel, Word…)">
+      <svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg><span class="lbl">On top</span></button>
+    <button class="tb" id="bProgs" title="Save and load programs, back up memory">
+      <svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><span class="lbl">Programs</span></button>
+    <button class="tb" id="bHelp" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></button>
+    <button class="tb" id="bMenu" title="Settings and modules" aria-label="Settings and modules">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+  </div>
+
+  <div id="stage">
+    <div id="fit">
+      <div id="calc">
+        <div id="bezel">
+          <div id="brandrow"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="csg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7c35a"/><stop offset="1" stop-color="#e08a12"/></linearGradient></defs><rect width="36" height="36" rx="8.6" fill="url(#csg)"/><path d="M12.6 16.9V12.9a5.4 5.7 0 0 1 10.8 0v4" fill="none" stroke="#1a2230" stroke-width="3.06" stroke-linecap="round"/><rect x="9" y="16.2" width="18" height="12.96" rx="2.16" fill="#1a2230"/><circle cx="18" cy="21.6" r="1.62" fill="#f2a93b"/><rect x="17.35" y="21.6" width="1.3" height="3.6" fill="#f2a93b"/></svg><span class="bname">CryptSecure</span><span class="bmodel">41CX</span></div>
+          <div id="lcdwrap">
+            <div id="lcd" role="status" aria-live="polite">
+              <svg id="cells" aria-hidden="true"></svg>
+              <div id="ann" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="toprow" id="toprow"></div>
+        </div>
+        <div id="plate">
+          <div class="grid5" id="upper"></div>
+          <div class="grid4" id="lower"></div>
+        </div>
+      </div>
+      <aside id="stack" aria-label="Stack">
+        <h2>Stack</h2>
+        <div class="reg"><b>T</b><span id="rT">0</span><button class="cp" data-r="T" title="Copy T" aria-label="Copy T"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg"><b>Z</b><span id="rZ">0</span><button class="cp" data-r="Z" title="Copy Z" aria-label="Copy Z"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg"><b>Y</b><span id="rY">0</span><button class="cp" data-r="Y" title="Copy Y" aria-label="Copy Y"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg x"><b>X</b><span id="rX">0</span><button class="cp" data-r="X" title="Copy X (Ctrl+C)" aria-label="Copy X"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg"><b>L</b><span id="rL">0</span><button class="cp" data-r="L" title="Copy LASTx" aria-label="Copy LASTx"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg al"><b>α</b><span id="rA"> </span><button class="cp" data-r="A" title="Copy Alpha" aria-label="Copy Alpha"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <button class="btn" id="bPasteX" style="margin-top:4px">Paste number into X</button>
+        <p class="hint">Full 10-digit values, whatever FIX/SCI/ENG shows. <kbd>Ctrl</kbd>+<kbd>C</kbd> copies X, <kbd>Ctrl</kbd>+<kbd>V</kbd> types the clipboard in.</p>
+      </aside>
+    </div>
+  </div>
+
+  <div class="sheet" id="menu" role="dialog" aria-label="Settings">
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="row"><span>Speed</span>
+        <span class="seg" id="speed"><button data-v="1">Real</button><button data-v="2">2×</button><button data-v="10">10×</button><button data-v="0">Max</button></span></div>
+      <div class="row"><span>Key and BEEP sound</span><button class="switch" role="switch" id="swSound" aria-label="Sound"></button></div>
+      <div class="row"><span>Keep clock in step with this PC</span><button class="switch" role="switch" id="swClock" aria-label="Sync clock"></button></div>
+      <div class="row"><span>PRGM opens your own program memory</span><button class="switch" role="switch" id="swPrgm" aria-label="PRGM opens your own program memory"></button></div>
+      <div class="row"><span>Two extra X-Memory modules</span><button class="switch" role="switch" id="swXmem" aria-label="Extra X-Memory"></button></div>
+      <div class="row"><button class="btn" id="bCopyX">Copy X</button><button class="btn" id="bSync">Set clock now</button></div>
+      <h3>ROMs and plug-in modules</h3>
+      <div class="row"><span>HP-41CX system ROM</span><button class="btn" id="bMenuRom">Load ROM…</button></div>
+      <ul class="mods" id="modlist"></ul>
+      <p><button class="btn" id="bAddMod">Add module or ROM…</button></p>
+      <p style="font-size:12px;color:var(--muted)">Plug-in .MOD files go into the next free port (1–4). Drag files onto the calculator at any time.</p>
+      <h3>Memory</h3>
+      <div class="row"><span>Clear everything (MEMORY LOST)</span><button class="btn danger" id="bReset">Clear…</button></div>
+      <div id="confirmReset" hidden class="row"><span>Erase all programs and registers?</span><span><button class="btn danger" id="bResetYes">Erase</button> <button class="btn" id="bResetNo">Keep</button></span></div>
+      <div class="row"><span>Remove the ROMs (back to Basic mode)</span><button class="btn" id="bForget">Remove</button></div>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:12px">Emulator core ported from Eric Smith's Nonpareil (GPL-3.0). HP-41 ROM software © Hewlett-Packard; you supply your own copy.</p>
+      <p style="text-align:right"><button class="btn primary" data-close>Done</button></p>
+    </div>
+  </div>
+
+  <div class="sheet" id="progs" role="dialog" aria-label="Programs and memory">
+    <div class="card">
+      <h2>Programs and memory</h2>
+      <h3>Programs in the calculator</h3>
+      <ul class="mods" id="proglist"><li>Reading memory…</li></ul>
+      <p><button class="btn" id="bSaveAll">Save all as listing (.txt)</button> <button class="btn" id="bCopyAll">Copy listing</button></p>
+      <h3>Load a program</h3>
+      <p><button class="btn primary" id="bLoadProg">Load .txt or .raw file…</button></p>
+      <p style="font-size:12.5px;color:var(--muted)">Text listings (one instruction per line, like <code>01 LBL "SQ"</code>, <code>02 X^2</code>, <code>03 END</code>) and <b>.raw</b> files from V41, Free42 or DM41X. The calculator keys the program in itself, after the programs already there. You can also paste a listing with <kbd>Ctrl</kbd>+<kbd>V</kbd> or drop the file on the calculator.</p>
+      <textarea id="progText" rows="5" spellcheck="false" placeholder="…or paste a listing here" style="width:100%;font:13px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:transparent;color:inherit;resize:vertical"></textarea>
+      <p><button class="btn" id="bKeyIn">Key in this listing</button></p>
+      <h3>Full memory backup</h3>
+      <p style="font-size:12.5px;color:var(--muted)">Programs, data registers, flags, key assignments, X-Memory files and alarms in one file.</p>
+      <p><button class="btn" id="bSaveMem">Save backup (.h41)</button> <button class="btn" id="bLoadMem">Restore backup…</button></p>
+      <p class="err" id="progErr"></p>
+      <p style="text-align:right"><button class="btn primary" data-close>Done</button></p>
+    </div>
+  </div>
+
+  <div class="sheet" id="help" role="dialog" aria-label="Keyboard shortcuts">
+    <div class="card">
+      <h2>Keyboard</h2>
+      <p>Click the keys, or type. Each blue letter under a key is also its PC key (H = SIN, K = XEQ, L = STO…).</p>
+      <table class="keys">
+        <tr><td><kbd>0</kbd>–<kbd>9</kbd> <kbd>.</kbd> <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd></td><td>Digits and arithmetic</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>ENTER↑ (in ALPHA: leave ALPHA)</td></tr>
+        <tr><td><kbd>Backspace</kbd> <kbd>Esc</kbd></td><td>← (correct / clear X)</td></tr>
+        <tr><td><kbd>Tab</kbd></td><td>Gold shift</td></tr>
+        <tr><td><kbd>_</kbd> or <kbd>~</kbd></td><td>CHS</td></tr>
+        <tr><td><kbd>^</kbd> <kbd>%</kbd></td><td>yˣ, %</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>R/S (in ALPHA: space)</td></tr>
+        <tr><td><kbd>↓</kbd> <kbd>↑</kbd></td><td>SST, BST</td></tr>
+        <tr><td><kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>USER, PRGM, ALPHA</td></tr>
+        <tr><td><kbd>A</kbd>–<kbd>Z</kbd></td><td>The key with that blue letter; in ALPHA, the letter</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Copy X / paste a number (text in ALPHA; a whole program listing is keyed in)</td></tr>
+      </table>
+      <p style="font-size:12.5px;color:var(--muted)">Hold a key with the mouse to preview its function name, as on the real calculator; keep holding for NULL.</p>
+      <p style="text-align:right"><button class="btn primary" data-close>Close</button></p>
+    </div>
+  </div>
+
+  <div id="drop">
+    <div class="card">
+      <h2>Load the HP-41CX ROM</h2>
+      <p>The calculator already works in <b>Basic mode</b>: arithmetic, functions, stack, registers, display modes and ALPHA. Load HP's original ROM to get the exact HP-41CX, including programs, CATALOG, key assignments and the time functions. You only do this once.</p>
+      <p style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn primary" id="bFetch">Get the ROM for me</button><button class="btn" id="bChoose">Choose ROM file…</button><button class="btn" id="bNotNow">Not now</button></p>
+      <p style="font-size:12.5px"><b>Get the ROM for me</b> downloads <i>41cx.mod</i> (32 KB) from the open-source Nonpareil project on GitHub. This is the only time the calculator uses the internet.</p>
+      <p style="font-size:12.5px"><b>Choose ROM file</b> accepts one system <b>.MOD</b> file (<i>41cx.mod</i> or <i>NUT-CX.MOD</i>) or the six <b>.ROM</b> files (NUT0, NUT1, NUT2, XFUNS3, TIME, XFUNS5) selected together. You can also drag them onto the calculator.</p>
+      <p class="err" id="dropErr"></p>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <input type="file" id="file" accept=".mod,.rom,.bin,.MOD,.ROM,.BIN" multiple hidden>
+  <input type="file" id="pfile" accept=".txt,.lst,.raw,.h41,.json,.TXT,.RAW" hidden>
+</div>
+<div id="pinned" hidden style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font:14px system-ui">The calculator is floating on top of your other windows.<br>Close the floating window to bring it back here.</div>
+<div id="away"><div><p>The calculator is open in another window.</p><button class="btn primary" id="bUseHere">Use it here</button></div></div>
+<!--SCRIPTS-->
+</body>
+</html>

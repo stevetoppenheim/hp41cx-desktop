@@ -1,0 +1,2979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HP-41CX emulator</title>
+<meta name="claude:search" content="A desktop HP-41CX calculator emulator that runs the original HP-41 system ROMs on a cycle-level Nut CPU emulation. You click the RPN keyboard or type on your PC keyboard, can show the X Y Z T stack and Alpha register beside it, paste numbers in and copy results out. Looks like a dark handheld calculator with a grey 14-segment LCD; also known as an RPN programmable calculator simulator.">
+<style>
+:root{
+  --desk:#e9e6df; --ink:#1d1c1a; --muted:#6a655c;
+  --body:#24211e; --body2:#191714; --bezel:#3a3631;
+  --lcd:#b6bba5; --lcd2:#a4aa92; --seg:#1b1f17;
+  --key:#33302c; --key2:#262320; --keyhi:#4a4540; --cap:#f3efe6;
+  --shift:#e0962f; --shiftink:#e8a54a; --alpha:#7fb2e8;
+  --accent:#e0962f; --panel:#fbfaf7; --line:#d8d3c8;
+  color-scheme:light;
+}
+:root[data-theme=dark]{--desk:#121110;--ink:#ecebe6;--muted:#a39d92;--panel:#1d1b19;--line:#34312d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--desk:#121110;--ink:#ecebe6;--muted:#a39d92;--panel:#1d1b19;--line:#34312d}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+
+/* toolbar */
+#bar{display:flex;align-items:center;gap:4px;padding:4px 6px;height:36px;flex:none}
+#bar .title{font-weight:600;font-size:13px;margin-right:auto;padding-left:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .title small{font-weight:400;color:var(--muted);margin-left:6px}
+@media (max-width:560px){.tb .lbl{display:none}.tb{padding:0 6px}}
+.tb .lbl{white-space:nowrap}
+.tb{border:0;background:transparent;height:28px;min-width:28px;padding:0 8px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink)}
+.tb:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.tb[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.tb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb:focus-visible,.key:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* stage scales to the window */
+#stage{flex:1;position:relative;overflow:hidden}
+#fit{position:absolute;left:50%;top:50%;transform-origin:0 0;display:flex;gap:14px;align-items:stretch}
+
+/* calculator body: modelled on the HP-41CX faceplate */
+#calc{width:356px;height:730px;background:linear-gradient(180deg,#1a1a1a,#0c0c0c);border-radius:16px 16px 20px 20px;padding:10px 12px 14px;box-shadow:0 0 0 1px #000,0 1px 0 #ffffff18 inset,0 12px 32px #0007;display:flex;flex-direction:column;position:relative;font-family:Arial,"Helvetica Neue",Helvetica,"Segoe UI",sans-serif}
+#bezel{background:linear-gradient(180deg,#141414,#0f0f0f);border-radius:8px;padding:6px 8px 9px;box-shadow:0 1px 0 #ffffff10 inset,0 -1px 0 #000 inset;border-bottom:2px solid #050505}
+#brandrow{display:flex;align-items:center;gap:6px;height:20px;padding:0 2px 4px}
+#brandrow .logo{width:16px;height:16px;flex:none}
+.bname{font:700 11px/1 Arial,sans-serif;color:#f2a93b;letter-spacing:.02em}
+.bmodel{margin-left:auto;font:700 11px/1 Arial,sans-serif;color:#cfcac0;letter-spacing:.14em}
+#lcdwrap{background:#2a2a2a;border-radius:3px;padding:4px;box-shadow:0 0 0 1px #000,0 1px 0 #ffffff14}
+#lcd{background:linear-gradient(180deg,#d3d6c8,#c2c6b5);border-radius:1px;padding:9px 8px 3px;box-shadow:0 3px 6px #0006 inset,0 0 0 1px #8e9384 inset}
+#cells{display:block;width:100%;height:auto}
+#cells line,#cells circle{stroke:#272a23;fill:#272a23}
+#cells .off{opacity:.035}
+#ann{display:flex;justify-content:space-between;font:700 8px/1 Arial,sans-serif;color:#272a23;padding:4px 2px 1px;letter-spacing:.02em}
+#ann span{opacity:.035}
+#ann span.on{opacity:.9}
+#lcd.dark #cells line,#lcd.dark #cells circle{opacity:0}
+#lcd.dark #ann span{opacity:0}
+.toprow{display:grid;grid-template-columns:1fr 1fr 30px 1fr 1fr;gap:4px 5px;align-items:center;padding:9px 0 0}
+.tab{height:16px;background:#060606;border-radius:2px;box-shadow:0 1px 0 #ffffff12;margin:0 3px}
+.key.tk{height:25px;border-radius:2px;font:700 12.5px/1 Arial,sans-serif;letter-spacing:.02em;color:#f1f1ec;background:linear-gradient(180deg,#3a3a3a,#262626 60%,#1c1c1c);box-shadow:0 0 0 1px #000,0 2px 0 #000,0 1px 0 #ffffff22 inset;display:flex;align-items:center;justify-content:center}
+.key.tk[data-on=true]{color:#ffd27a}
+/* keyboard plate with the thin gold rule */
+#plate{flex:1;margin:12px 2px 0;border:1.5px solid #a07d48;border-radius:10px;padding:6px 10px 14px;background:linear-gradient(180deg,#191817,#121110);display:flex;flex-direction:column;justify-content:space-between}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:11px}
+.grid4{display:grid;grid-template-columns:.9fr 1.08fr 1.08fr 1.08fr;column-gap:20px}
+.grid4 .kc:first-child,.grid4 .kc:nth-child(4n+1){}
+.kc{display:flex;flex-direction:column;align-items:stretch;position:relative}
+.gold{height:17px;margin-top:5px;font:700 11px/17px Arial,sans-serif;text-align:center;color:#e8ad2c;white-space:nowrap;letter-spacing:.01em;overflow:visible}
+.gold sup,.face sup{font-size:.62em;vertical-align:.55em;line-height:0}
+.gold i,.face i{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700;font-size:1.12em}
+.key{position:relative;border:0;cursor:pointer;padding:0;color:#f4f4ef;touch-action:manipulation;white-space:nowrap}
+.kc .key{height:42px;border-radius:4px;display:flex;flex-direction:column;overflow:hidden;background:#0b0b0b;box-shadow:0 0 0 1.5px #000,0 3px 0 #000,0 4px 5px #0008}
+.face{flex:1;display:flex;align-items:center;justify-content:center;font:700 15px/1 Arial,sans-serif;background:linear-gradient(180deg,#2a2a2a,#121212 22%,#0a0a0a 75%,#181818);border-radius:4px 4px 0 0;box-shadow:0 1px 0 #ffffff26 inset}
+.front{height:13px;flex:none;font:700 9.5px/13px Arial,sans-serif;color:#5ba5e6;text-align:center;background:linear-gradient(180deg,#221d19,#2c2520);border-top:1px solid #000;letter-spacing:.03em}
+.kc.wide{grid-column:span 2}
+.kc.n .key{height:46px}
+.kc.n .face{font-size:21px}
+.key.op .face{font-size:21px}
+.kc .key.op{height:46px}
+.key.shift{background:linear-gradient(180deg,#ffd257,#f4a917 45%,#d48d09);box-shadow:0 0 0 1.5px #3a2600,0 3px 0 #000,0 4px 5px #0008,0 1px 0 #fff6 inset}
+.key.down,.key:active{transform:translateY(1.5px);filter:brightness(1.25)}
+.kc .key.down,.kc .key:active{box-shadow:0 0 0 1.5px #000,0 1.5px 0 #000}
+/* stack panel */
+#stack{width:230px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px;display:none;flex-direction:column;gap:6px;font-variant-numeric:tabular-nums}
+#fit.with-stack #stack{display:flex}
+#stack h2{margin:0 0 2px;font-size:13px;font-weight:600}
+.reg{display:grid;grid-template-columns:22px minmax(0,1fr) 28px;align-items:center;gap:4px;padding:6px 6px;border-radius:7px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.reg b{font-size:12px;color:var(--muted);font-weight:600}
+.reg span{font:500 15px/1.2 ui-monospace,"Cascadia Mono",Consolas,monospace;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reg.x{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.reg.x span{font-size:17px;font-weight:600}
+.reg.al span{font-size:13px;text-align:left}
+.cp{border:0;background:transparent;width:28px;height:28px;border-radius:6px;cursor:pointer;color:var(--muted)}
+.cp:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.cp svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+#stack .hint{font-size:11.5px;color:var(--muted);margin-top:auto;line-height:1.35}
+
+/* sheets & overlays */
+.sheet{position:absolute;inset:0;background:color-mix(in srgb,var(--desk) 55%,transparent);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:10px;z-index:20;overflow:auto}
+.sheet.open{display:flex}
+.card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px #0004;width:min(420px,100%);padding:16px 18px;user-select:text;-webkit-user-select:text}
+.card h2{margin:0 0 10px;font-size:17px}
+.card h3{margin:14px 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+.card p{margin:6px 0;font-size:13.5px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 10px;font-size:12.5px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#1d1205}
+.btn{border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1d1205;font-weight:600}
+.btn.danger{color:#c0392b}
+.switch{width:40px;height:24px;border-radius:12px;border:0;background:#8e887e;position:relative;cursor:pointer;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.switch[aria-checked=true]{background:var(--accent)}
+.switch[aria-checked=true]::after{left:19px}
+.mods{margin:4px 0;padding:0;list-style:none;font-size:12.5px}
+.mods li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line)}
+kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+table.keys{width:100%;border-collapse:collapse;font-size:12.5px}
+table.keys td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+table.keys td:first-child{white-space:nowrap;width:42%}
+
+#drop{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:14px;background:color-mix(in srgb,var(--desk) 70%,transparent);backdrop-filter:blur(2px)}
+#drop.open{display:flex}
+#drop .card{border:2px dashed var(--accent);text-align:left}
+#drop.hover .card{background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.err{color:#c0392b;font-size:12.5px;white-space:pre-line}
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--ink);color:var(--desk);padding:6px 12px;border-radius:8px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:40;white-space:normal;max-width:calc(100% - 24px);width:max-content;text-align:center;line-height:1.35}
+.toast.show{opacity:.92}
+#away{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:var(--desk);text-align:center;padding:20px}
+#away.open{display:flex}
+[hidden]{display:none!important}
+
+.tb.rom{background:color-mix(in srgb,var(--accent) 22%,transparent);font-weight:600}
+.tb.rom.pulse{animation:pulse 1.2s ease 2}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 0%,transparent)}}
+#drop{background:color-mix(in srgb,var(--desk) 55%,transparent)}
+@media (max-width:560px){.tb.rom .lbl{display:inline}}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <div class="title">HP-41CX <small id="model"></small></div>
+    <button class="tb rom" id="bLoadRom" hidden title="Load the HP-41CX ROM for programs and the full 41CX">
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Load ROM</span></button>
+    <button class="tb" id="bStack" aria-pressed="false" title="Show the stack (T Z Y X LASTx) and Alpha register">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="16" width="16" height="4" rx="1"/></svg><span class="lbl">Stack</span></button>
+    <button class="tb" id="bPin" aria-pressed="false" hidden title="Float the calculator above all other windows (Excel, Word…)">
+      <svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg><span class="lbl">On top</span></button>
+    <button class="tb" id="bProgs" title="Save and load programs, back up memory">
+      <svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><span class="lbl">Programs</span></button>
+    <button class="tb" id="bHelp" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg></button>
+    <button class="tb" id="bMenu" title="Settings and modules" aria-label="Settings and modules">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
+  </div>
+
+  <div id="stage">
+    <div id="fit">
+      <div id="calc">
+        <div id="bezel">
+          <div id="brandrow"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="csg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7c35a"/><stop offset="1" stop-color="#e08a12"/></linearGradient></defs><rect width="36" height="36" rx="8.6" fill="url(#csg)"/><path d="M12.6 16.9V12.9a5.4 5.7 0 0 1 10.8 0v4" fill="none" stroke="#1a2230" stroke-width="3.06" stroke-linecap="round"/><rect x="9" y="16.2" width="18" height="12.96" rx="2.16" fill="#1a2230"/><circle cx="18" cy="21.6" r="1.62" fill="#f2a93b"/><rect x="17.35" y="21.6" width="1.3" height="3.6" fill="#f2a93b"/></svg><span class="bname">CryptSecure</span><span class="bmodel">41CX</span></div>
+          <div id="lcdwrap">
+            <div id="lcd" role="status" aria-live="polite">
+              <svg id="cells" aria-hidden="true"></svg>
+              <div id="ann" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="toprow" id="toprow"></div>
+        </div>
+        <div id="plate">
+          <div class="grid5" id="upper"></div>
+          <div class="grid4" id="lower"></div>
+        </div>
+      </div>
+      <aside id="stack" aria-label="Stack">
+        <h2>Stack</h2>
+        <div class="reg"><b>T</b><span id="rT">0</span><button class="cp" data-r="T" title="Copy T" aria-label="Copy T"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg"><b>Z</b><span id="rZ">0</span><button class="cp" data-r="Z" title="Copy Z" aria-label="Copy Z"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg"><b>Y</b><span id="rY">0</span><button class="cp" data-r="Y" title="Copy Y" aria-label="Copy Y"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg x"><b>X</b><span id="rX">0</span><button class="cp" data-r="X" title="Copy X (Ctrl+C)" aria-label="Copy X"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg"><b>L</b><span id="rL">0</span><button class="cp" data-r="L" title="Copy LASTx" aria-label="Copy LASTx"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <div class="reg al"><b>α</b><span id="rA"> </span><button class="cp" data-r="A" title="Copy Alpha" aria-label="Copy Alpha"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+        <button class="btn" id="bPasteX" style="margin-top:4px">Paste number into X</button>
+        <p class="hint">Full 10-digit values, whatever FIX/SCI/ENG shows. <kbd>Ctrl</kbd>+<kbd>C</kbd> copies X, <kbd>Ctrl</kbd>+<kbd>V</kbd> types the clipboard in.</p>
+      </aside>
+    </div>
+  </div>
+
+  <div class="sheet" id="menu" role="dialog" aria-label="Settings">
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="row"><span>Speed</span>
+        <span class="seg" id="speed"><button data-v="1">Real</button><button data-v="2">2×</button><button data-v="10">10×</button><button data-v="0">Max</button></span></div>
+      <div class="row"><span>Key and BEEP sound</span><button class="switch" role="switch" id="swSound" aria-label="Sound"></button></div>
+      <div class="row"><span>Keep clock in step with this PC</span><button class="switch" role="switch" id="swClock" aria-label="Sync clock"></button></div>
+      <div class="row"><span>PRGM opens your own program memory</span><button class="switch" role="switch" id="swPrgm" aria-label="PRGM opens your own program memory"></button></div>
+      <div class="row"><span>Two extra X-Memory modules</span><button class="switch" role="switch" id="swXmem" aria-label="Extra X-Memory"></button></div>
+      <div class="row"><button class="btn" id="bCopyX">Copy X</button><button class="btn" id="bSync">Set clock now</button></div>
+      <h3>ROMs and plug-in modules</h3>
+      <div class="row"><span>HP-41CX system ROM</span><button class="btn" id="bMenuRom">Load ROM…</button></div>
+      <ul class="mods" id="modlist"></ul>
+      <p><button class="btn" id="bAddMod">Add module or ROM…</button></p>
+      <p style="font-size:12px;color:var(--muted)">Plug-in .MOD files go into the next free port (1–4). Drag files onto the calculator at any time.</p>
+      <h3>Memory</h3>
+      <div class="row"><span>Clear everything (MEMORY LOST)</span><button class="btn danger" id="bReset">Clear…</button></div>
+      <div id="confirmReset" hidden class="row"><span>Erase all programs and registers?</span><span><button class="btn danger" id="bResetYes">Erase</button> <button class="btn" id="bResetNo">Keep</button></span></div>
+      <div class="row"><span>Remove the ROMs (back to Basic mode)</span><button class="btn" id="bForget">Remove</button></div>
+      <p style="font-size:11.5px;color:var(--muted);margin-top:12px">Emulator core ported from Eric Smith's Nonpareil (GPL-3.0). HP-41 ROM software © Hewlett-Packard; you supply your own copy.</p>
+      <p style="text-align:right"><button class="btn primary" data-close>Done</button></p>
+    </div>
+  </div>
+
+  <div class="sheet" id="progs" role="dialog" aria-label="Programs and memory">
+    <div class="card">
+      <h2>Programs and memory</h2>
+      <h3>Programs in the calculator</h3>
+      <ul class="mods" id="proglist"><li>Reading memory…</li></ul>
+      <p><button class="btn" id="bSaveAll">Save all as listing (.txt)</button> <button class="btn" id="bCopyAll">Copy listing</button></p>
+      <h3>Load a program</h3>
+      <p><button class="btn primary" id="bLoadProg">Load .txt or .raw file…</button></p>
+      <p style="font-size:12.5px;color:var(--muted)">Text listings (one instruction per line, like <code>01 LBL "SQ"</code>, <code>02 X^2</code>, <code>03 END</code>) and <b>.raw</b> files from V41, Free42 or DM41X. The calculator keys the program in itself, after the programs already there. You can also paste a listing with <kbd>Ctrl</kbd>+<kbd>V</kbd> or drop the file on the calculator.</p>
+      <textarea id="progText" rows="5" spellcheck="false" placeholder="…or paste a listing here" style="width:100%;font:13px ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:transparent;color:inherit;resize:vertical"></textarea>
+      <p><button class="btn" id="bKeyIn">Key in this listing</button></p>
+      <h3>Full memory backup</h3>
+      <p style="font-size:12.5px;color:var(--muted)">Programs, data registers, flags, key assignments, X-Memory files and alarms in one file.</p>
+      <p><button class="btn" id="bSaveMem">Save backup (.h41)</button> <button class="btn" id="bLoadMem">Restore backup…</button></p>
+      <p class="err" id="progErr"></p>
+      <p style="text-align:right"><button class="btn primary" data-close>Done</button></p>
+    </div>
+  </div>
+
+  <div class="sheet" id="help" role="dialog" aria-label="Keyboard shortcuts">
+    <div class="card">
+      <h2>Keyboard</h2>
+      <p>Click the keys, or type. Each blue letter under a key is also its PC key (H = SIN, K = XEQ, L = STO…).</p>
+      <table class="keys">
+        <tr><td><kbd>0</kbd>–<kbd>9</kbd> <kbd>.</kbd> <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd></td><td>Digits and arithmetic</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>ENTER↑ (in ALPHA: leave ALPHA)</td></tr>
+        <tr><td><kbd>Backspace</kbd> <kbd>Esc</kbd></td><td>← (correct / clear X)</td></tr>
+        <tr><td><kbd>Tab</kbd></td><td>Gold shift</td></tr>
+        <tr><td><kbd>_</kbd> or <kbd>~</kbd></td><td>CHS</td></tr>
+        <tr><td><kbd>^</kbd> <kbd>%</kbd></td><td>yˣ, %</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>R/S (in ALPHA: space)</td></tr>
+        <tr><td><kbd>↓</kbd> <kbd>↑</kbd></td><td>SST, BST</td></tr>
+        <tr><td><kbd>F2</kbd> <kbd>F3</kbd> <kbd>F4</kbd></td><td>USER, PRGM, ALPHA</td></tr>
+        <tr><td><kbd>A</kbd>–<kbd>Z</kbd></td><td>The key with that blue letter; in ALPHA, the letter</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Copy X / paste a number (text in ALPHA; a whole program listing is keyed in)</td></tr>
+      </table>
+      <p style="font-size:12.5px;color:var(--muted)">Hold a key with the mouse to preview its function name, as on the real calculator; keep holding for NULL.</p>
+      <p style="text-align:right"><button class="btn primary" data-close>Close</button></p>
+    </div>
+  </div>
+
+  <div id="drop">
+    <div class="card">
+      <h2>Load the HP-41CX ROM</h2>
+      <p>The calculator already works in <b>Basic mode</b>: arithmetic, functions, stack, registers, display modes and ALPHA. Load HP's original ROM to get the exact HP-41CX, including programs, CATALOG, key assignments and the time functions. You only do this once.</p>
+      <p style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn primary" id="bFetch">Get the ROM for me</button><button class="btn" id="bChoose">Choose ROM file…</button><button class="btn" id="bNotNow">Not now</button></p>
+      <p style="font-size:12.5px"><b>Get the ROM for me</b> downloads <i>41cx.mod</i> (32 KB) from the open-source Nonpareil project on GitHub. This is the only time the calculator uses the internet.</p>
+      <p style="font-size:12.5px"><b>Choose ROM file</b> accepts one system <b>.MOD</b> file (<i>41cx.mod</i> or <i>NUT-CX.MOD</i>) or the six <b>.ROM</b> files (NUT0, NUT1, NUT2, XFUNS3, TIME, XFUNS5) selected together. You can also drag them onto the calculator.</p>
+      <p class="err" id="dropErr"></p>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <input type="file" id="file" accept=".mod,.rom,.bin,.MOD,.ROM,.BIN" multiple hidden>
+  <input type="file" id="pfile" accept=".txt,.lst,.raw,.h41,.json,.TXT,.RAW" hidden>
+</div>
+<div id="pinned" hidden style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font:14px system-ui">The calculator is floating on top of your other windows.<br>Close the floating window to bring it back here.</div>
+<div id="away"><div><p>The calculator is open in another window.</p><button class="btn primary" id="bUseHere">Use it here</button></div></div>
+<script id="charset-src">
+/* HP-41 LCD character generator: 14 segments a..n per character code (0x00-0x7F).
+   Segment layout: a top, b/c right, d bottom, e/f left, g/h middle left/right,
+   i/j centre upper/lower, k up-right, l up-left, m down-right, n down-left diagonals. */
+(function(root){
+const SEG=["abdefhi", "abcefgh", "abcdhij", "adef", "abcdij", "adefgh", "aefgh", "acdefh", "bcefgh", "adij", "bcde", "efgkm", "def", "bcefkl", "bceflm", "abcdef", "abefgh", "abcdefm", "abefghm", "acdfgh", "aij", "bcdef", "efkn", "bcefmn", "klmn", "jkl", "adkn", "adef", "lm", "abcd", "abkn", "d", "", "ij", "fi", "bcdghij", "acdfghij", "cfghklmn", "acdklmn", "i", "km", "ln", "ghijklmn", "ghij", "ghkm", "gh", "ghln", "kn", "abcdefkn", "bc", "abdegh", "abcdgh", "bcfgh", "acdhl", "acdefgh", "abc", "abcdefgh", "abcdfgh", "abcdefghijklmn", "gn", "dkn", "dgh", "dlm", "abfhj", "efgh", "cdegm", "cdefgh", "degh", "bcdegh", "deg", "a", "ai", "ain", "aimn", "agimn", "aghimn", "bhin", "dghkn", "adln", "djkn", "ghmn", "dmn", "adgkmn", "ghj", "fghjm", "eghn", "a", "abef", "ain", "aimn", "agimn", "aghimn", "bhin", "dghkn", "lmn", "djkn", "ai", "cdegm", "cdefgh", "degh", "bcdegh", "deg", "hjk", "cdhm", "cefgh", "e", "cd", "efghm", "ef", "cghj", "cgh", "cdegh", "efgl", "fglm", "egh", "dhm", "ghim", "cde", "en", "en", "ghjn", "cdm", "dgn", "hkm", "dkmn", "gln", "adln", "efgh"];
+const TXT=["@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\\", "]", "?", "_", " ", "!", "\"", "#", "$", "%", "&", "'", "(", ")", "*", "+", "<", "-", ">", "/", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "*", ";", "<", "=", ">", "?", "⊤", "a", "b", "c", "d", "e", "‾", "⊤", "?", "?", "?", "?", "μ", "≠", "Σ", "∠", "π", "α", "β", "Γ", "?", "σ", "?", "?", "?", "?", "?", "?", "?", "?", "λ", "?", "?", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "{", "Δ", "}", "Σ", "⊤"];
+const api={SEG,TXT,text(chars,punct){let s='';for(let i=0;i<chars.length;i++){s+=TXT[chars[i]&0x7f]||' ';const p=punct?punct[i]:0;if(p===1)s+='.';else if(p===3)s+=',';else if(p===2)s+=':';}return s;}};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.HP41CHARS=api;
+})(typeof self!=='undefined'?self:this);
+
+</script>
+<script id="nut-src">
+/*
+ * HP-41 (Nut CPU) emulator core.
+ * Runs genuine HP-41C/CV/CX ROM images supplied by the user.
+ * CPU, LCD driver and Phineas timer behaviour follow the public Nut
+ * documentation and Eric Smith's Nonpareil simulator (GPL-3.0), from which
+ * this JavaScript port is derived.  This file is therefore GPL-3.0.
+ */
+(function (root) {
+  'use strict';
+
+  const WSIZE = 14, EXPSIZE = 3;
+  const PAGE = 4096, MAXBANK = 4;
+  const PF_LCD = 0xfd, PF_HALFNUT = 0x10, PF_TIMER = 0xfb;
+  const EF_TIMER = 12, EF_SR = 13;
+  const CYCLES_PER_SEC = 6700;           // real HP-41 instruction rate
+  const KB_IDLE = 0, KB_PRESSED = 1, KB_RELEASED = 2, KB_WAIT_CHK = 3, KB_WAIT_CYC = 4;
+  const S_NORMAL = 0, S_LONG = 1, S_CXISA = 2, S_LDI = 3, S_SELPF = 4;
+
+  const tmap = [3, 4, 5, 10, 8, 6, 11, -1, 2, 9, 7, 13, 1, 12, 0, -1];
+
+  // ---------- ROM image parsing ----------
+  function unpackBin(bin, off) {
+    const w = new Uint16Array(PAGE);
+    let p = 0;
+    for (let i = 0; i < 5120; i += 5) {
+      const b0 = bin[off + i], b1 = bin[off + i + 1], b2 = bin[off + i + 2], b3 = bin[off + i + 3], b4 = bin[off + i + 4];
+      w[p++] = ((b1 & 0x03) << 8) | b0;
+      w[p++] = ((b2 & 0x0f) << 6) | ((b1 & 0xfc) >> 2);
+      w[p++] = ((b3 & 0x3f) << 4) | ((b2 & 0xf0) >> 4);
+      w[p++] = (b4 << 2) | ((b3 & 0xc0) >> 6);
+    }
+    return w;
+  }
+
+  function cstr(bytes, off, len) {
+    let s = '';
+    for (let i = 0; i < len && bytes[off + i]; i++) s += String.fromCharCode(bytes[off + i]);
+    return s;
+  }
+
+  // Returns {kind, title, header, pages:[{name,id,page,bank,bankGroup,ram,words}]}
+  function parseImage(name, bytes) {
+    bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const lower = (name || '').toLowerCase();
+    const fmt = cstr(bytes, 0, 5);
+    if (fmt === 'MOD1' || fmt === 'MOD2') {
+      const HDR = 729, PG = 5188;
+      if (bytes.length < HDR || (bytes.length - HDR) % PG !== 0) throw new Error(name + ': not a valid MOD file');
+      const h = 5 + 50 + 10 + 20 + 50 + 100 + 200 + 255;
+      const header = {
+        title: cstr(bytes, 5, 50), category: bytes[h], hardware: bytes[h + 1],
+        memModules: bytes[h + 2], xmemModules: bytes[h + 3], numPages: bytes[h + 6]
+      };
+      const n = (bytes.length - HDR) / PG;
+      const pages = [];
+      for (let i = 0; i < n; i++) {
+        const o = HDR + i * PG;
+        pages.push({
+          name: cstr(bytes, o, 20), id: cstr(bytes, o + 20, 9), page: bytes[o + 29],
+          pageGroup: bytes[o + 30], bank: bytes[o + 31] || 1, bankGroup: bytes[o + 32],
+          ram: bytes[o + 33], words: unpackBin(bytes, o + 36)
+        });
+      }
+      return { kind: 'mod', title: header.title || name, header, pages };
+    }
+    let words;
+    if (bytes.length === 8192) {           // .ROM: big-endian 16-bit words
+      words = new Uint16Array(PAGE);
+      for (let i = 0; i < PAGE; i++) words[i] = ((bytes[2 * i] << 8) | bytes[2 * i + 1]) & 0x3ff;
+    } else if (bytes.length === 5120) {    // .BIN: packed
+      words = unpackBin(bytes, 0);
+    } else throw new Error(name + ': unrecognised file (expected .MOD, .ROM or .BIN)');
+    // guess placement from the file name
+    const base = lower.replace(/\.[a-z0-9]+$/, '');
+    let page = 0x1f, bank = 1, bankGroup = 0;
+    if (/nut-?0|^nut0/.test(base)) page = 0;
+    else if (/nut-?1/.test(base)) page = 1;
+    else if (/nut-?2/.test(base)) page = 2;
+    else if (/cxfuns?-?0|xfuns?-?3|xfuns3|ext.*fun.*3/.test(base)) { page = 3; bankGroup = 0; }
+    else if (/cxfuns?-?1|xfuns?-?5/.test(base)) { page = 5; bank = 2; bankGroup = 1; }
+    else if (/time|cxtime|timer/.test(base)) { page = 5; bank = 1; bankGroup = 1; }
+    return {
+      kind: 'rom', title: name,
+      // bare OS images carry no header: assume a fully expanded CV/CX
+      header: { hardware: page === 5 ? 3 : 0, memModules: page < 8 ? 4 : 0, xmemModules: (page === 3 || page === 5) ? 1 : 0, category: page < 8 ? 1 : 0 },
+      pages: [{ name: base, id: '', page, bank, bankGroup, ram: 0, words }]
+    };
+  }
+
+  // ---------- Emulator ----------
+  function HP41() {
+    this.rom = [];            // rom[bank][page] -> Uint16Array | null
+    for (let b = 0; b < MAXBANK; b++) this.rom.push(new Array(16).fill(null));
+    this.bankGroup = new Int8Array(16);
+    this.activeBank = new Uint8Array(16);
+    this.ramExists = new Uint8Array(1024);
+    this.ram = new Uint8Array(1024 * WSIZE);
+    this.hasTimer = false;
+    this.modules = [];
+    this.cycle = 0;
+    this.listeners = {};
+    this.initCpu();
+    this.initLcd();
+    this.initTimer();
+    this.buildOps();
+  }
+
+  const P = HP41.prototype;
+
+  P.on = function (ev, fn) { this.listeners[ev] = fn; };
+  P.emit = function (ev, a) { const f = this.listeners[ev]; if (f) f(a); };
+
+  P.initCpu = function () {
+    this.a = new Uint8Array(WSIZE); this.b = new Uint8Array(WSIZE); this.c = new Uint8Array(WSIZE);
+    this.m = new Uint8Array(WSIZE); this.n = new Uint8Array(WSIZE);
+    this.g = new Uint8Array(2);
+    this.p = 0; this.q = 0; this.qSel = false;
+    this.fo = 0; this.decimal = false;
+    this.carry = 1; this.prevCarry = 0;
+    this.s = new Uint8Array(WSIZE);
+    this.pc = 0; this.prevPc = 0;
+    this.stack = [0, 0, 0, 0];
+    this.cxisaAddr = 0; this.state = S_NORMAL; this.firstWord = 0;
+    this.keyDown = false; this.kbState = KB_IDLE; this.kbDebounce = 0; this.keyBuf = 0;
+    this.awake = true;
+    this.ramAddr = 0; this.pfAddr = 0;
+    this.extFlag = new Uint8Array(WSIZE);
+    this.selpf = 0;
+    this.benderLast = 0; this.benderPulse = 0; this.toneOn = false;
+    this.activeBank.fill(0);
+  };
+
+  P.initLcd = function () {
+    this.lcdA = new Uint8Array(12); this.lcdB = new Uint8Array(12); this.lcdC = new Uint8Array(12);
+    this.ann = 0; this.lcdEnable = false;
+  };
+
+  P.initTimer = function () {
+    this.tm = {
+      sel: 0, hold: false, status: new Uint8Array(4),
+      clock: [new Uint8Array(WSIZE), new Uint8Array(WSIZE)],
+      alarm: [new Uint8Array(WSIZE), new Uint8Array(WSIZE)],
+      scratch: [new Uint8Array(WSIZE), new Uint8Array(WSIZE)],
+      it: new Uint8Array(5), itTc: new Uint8Array(5), af: new Uint8Array(4),
+      selected: false
+    };
+    this.tmSetBit(5, true); // power-up status
+  };
+
+  // ----- ROM / RAM configuration -----
+  P.clearRoms = function () {
+    for (let b = 0; b < MAXBANK; b++) this.rom[b].fill(null);
+    this.bankGroup.fill(0); this.activeBank.fill(0);
+    this.modules = []; this.hasTimer = false; this.ramExists.fill(0);
+    this.mem = 0; this.xmem = 0;
+  };
+
+  // load a parsed image. port: 1..4 for plug-in modules (auto if omitted)
+  P.loadImage = function (img, extraXmem) {
+    const groupBase = (this.modules.length + 1) * 8;
+    const placed = [];
+    const isOs = img.pages.some(p => p.page <= 7);
+    let port = -1;
+    if (!isOs) {
+      // first port whose two pages are free in bank 0
+      for (let pt = 1; pt <= 4; pt++) {
+        const lo = 8 + 2 * (pt - 1);
+        if (!this.rom[0][lo] && !this.rom[0][lo + 1]) { port = pt; break; }
+      }
+      if (port < 0) throw new Error('All four ports are full');
+    }
+    for (const pg of img.pages) {
+      const bank = Math.min(Math.max(pg.bank, 1), MAXBANK) - 1;
+      let page;
+      if (pg.page <= 0x0f) page = pg.page;
+      else if (pg.page === 0x1f) { page = 8 + 2 * (port - 1); if (this.rom[bank][page]) page++; }
+      else if (pg.page === 0x4f || pg.page === 0x2f) page = 8 + 2 * (port - 1);
+      else if (pg.page === 0x5f || pg.page === 0x3f) page = 9 + 2 * (port - 1);
+      else if (pg.page === 0x6f) { page = 8 + 2 * (port - 1) + placed.length; }
+      else throw new Error('Unsupported page position in ' + img.title);
+      if (page > 15) throw new Error('No room for ' + img.title);
+      if (this.rom[bank][page]) throw new Error(img.title + ': page ' + page.toString(16).toUpperCase() + ' already in use');
+      this.rom[bank][page] = pg.words;
+      if (pg.bankGroup) this.bankGroup[page] = groupBase + pg.bankGroup;
+      placed.push(page);
+    }
+    const h = img.header || {};
+    if (h.hardware === 3) this.hasTimer = true;
+    if (isOs) { this.mem = Math.max(this.mem || 0, h.memModules || 0); this.xmem = Math.max(this.xmem || 0, h.xmemModules || 0); }
+    else if (h.xmemModules) this.xmem = Math.max(this.xmem || 0, h.xmemModules);
+    this.modules.push({ title: img.title, pages: placed, port });
+    this.configRam(extraXmem);
+    return placed;
+  };
+
+  P.configRam = function (extraXmem) {
+    const set = (a, n) => { for (let i = 0; i < n; i++) this.ramExists[a + i] = 1; };
+    this.ramExists.fill(0);
+    set(0x000, 0x10);                 // status registers
+    set(0x0c0, 0x40);                 // base 64 registers
+    for (let i = 0; i < Math.min(this.mem || 0, 4); i++) set(0x100 + 0x40 * i, 0x40);
+    let xm = this.xmem || 0;
+    if (extraXmem && xm >= 1) xm = 3;
+    if (xm >= 1) set(0x040, 0x80);
+    if (xm >= 2) set(0x201, 0xef);
+    if (xm >= 3) set(0x301, 0xef);
+    if (this.hasTimer) this.tmPresent = true;
+  };
+
+  P.hasOs = function () { return !!(this.rom[0][0] && this.rom[0][1] && this.rom[0][2]); };
+
+  P.fetch = function (addr) {
+    const page = addr >> 12;
+    const pg = this.rom[this.activeBank[page]][page];
+    return pg ? pg[addr & 0xfff] : 0;
+  };
+
+  P.selectBank = function (addr, bank) {
+    const page = addr >> 12;
+    const grp = this.bankGroup[page];
+    if (grp) {
+      for (let pg = 0; pg < 16; pg++)
+        if (this.bankGroup[pg] === grp && this.rom[bank][pg]) this.activeBank[pg] = bank;
+    } else if (this.rom[bank][page]) this.activeBank[page] = bank;
+  };
+
+  // ----- digit arithmetic -----
+  P.field = function (f) {
+    const pt = this.qSel ? this.q : this.p;
+    switch (f) {
+      case 0: return [pt, pt];
+      case 1: return [0, EXPSIZE - 1];
+      case 2: return [0, pt];
+      case 3: return [0, WSIZE - 1];
+      case 4: return [this.p, this.p > this.q ? WSIZE - 1 : this.q];
+      case 5: return [EXPSIZE - 1, EXPSIZE - 1];
+      case 6: return [EXPSIZE, WSIZE - 2];
+      default: return [WSIZE - 1, WSIZE - 1];
+    }
+  };
+
+  P.dadd = function (sub, x, y) {
+    const base10 = this.decimal;
+    let cy = this.carry ? 1 : 0;
+    cy ^= sub;
+    if (sub) y ^= 0xf;
+    let s = x + y + cy;
+    cy = s > 0xf ? 1 : 0;
+    if (base10) {
+      if (sub) { if (!cy) s += 10; }
+      else { if (s > 9) cy = 1; if (cy) s += 6; }
+    }
+    cy ^= sub;
+    this.carry = cy;
+    return s & 0xf;
+  };
+
+  P.add = function (d, s1, s2, f, l) {
+    for (let i = f; i <= l; i++) d[i] = this.dadd(0, s1[i], s2 ? s2[i] : 0);
+  };
+  P.sub = function (d, s1, s2, f, l) {
+    for (let i = f; i <= l; i++) {
+      const r = this.dadd(1, s1 ? s1[i] : 0, s2 ? s2[i] : 0);
+      if (d) d[i] = r;
+    }
+  };
+  P.neq = function (s1, s2, f, l) {
+    let c = 0;
+    for (let i = f; i <= l; i++) if (s1[i] !== (s2 ? s2[i] : 0)) c = 1;
+    this.carry = c;
+  };
+
+  P.arith = function (op) {
+    const o = op >> 5, fl = this.field((op >> 2) & 7), f = fl[0], l = fl[1];
+    const A = this.a, B = this.b, C = this.c;
+    let i, t;
+    switch (o) {
+      case 0x00: for (i = f; i <= l; i++) A[i] = 0; break;
+      case 0x01: for (i = f; i <= l; i++) B[i] = 0; break;
+      case 0x02: for (i = f; i <= l; i++) C[i] = 0; break;
+      case 0x03: for (i = f; i <= l; i++) { t = A[i]; A[i] = B[i]; B[i] = t; } break;
+      case 0x04: for (i = f; i <= l; i++) B[i] = A[i]; break;
+      case 0x05: for (i = f; i <= l; i++) { t = A[i]; A[i] = C[i]; C[i] = t; } break;
+      case 0x06: for (i = f; i <= l; i++) C[i] = B[i]; break;
+      case 0x07: for (i = f; i <= l; i++) { t = B[i]; B[i] = C[i]; C[i] = t; } break;
+      case 0x08: for (i = f; i <= l; i++) A[i] = C[i]; break;
+      case 0x09: this.add(A, A, B, f, l); break;
+      case 0x0a: this.add(A, A, C, f, l); break;
+      case 0x0b: this.carry = 1; this.add(A, A, null, f, l); break;
+      case 0x0c: this.sub(A, A, B, f, l); break;
+      case 0x0d: this.carry = 1; this.sub(A, A, null, f, l); break;
+      case 0x0e: this.sub(A, A, C, f, l); break;
+      case 0x0f: this.add(C, C, C, f, l); break;
+      case 0x10: this.add(C, A, C, f, l); break;
+      case 0x11: this.carry = 1; this.add(C, C, null, f, l); break;
+      case 0x12: this.sub(C, A, C, f, l); break;
+      case 0x13: this.carry = 1; this.sub(C, C, null, f, l); break;
+      case 0x14: this.sub(C, null, C, f, l); break;
+      case 0x15: this.carry = 1; this.sub(C, null, C, f, l); break;
+      case 0x16: this.neq(B, null, f, l); break;
+      case 0x17: this.neq(C, null, f, l); break;
+      case 0x18: this.sub(null, A, C, f, l); break;
+      case 0x19: this.sub(null, A, B, f, l); break;
+      case 0x1a: this.neq(A, null, f, l); break;
+      case 0x1b: this.neq(A, C, f, l); break;
+      case 0x1c: for (i = f; i <= l; i++) A[i] = i === l ? 0 : A[i + 1]; break;
+      case 0x1d: for (i = f; i <= l; i++) B[i] = i === l ? 0 : B[i + 1]; break;
+      case 0x1e: for (i = f; i <= l; i++) C[i] = i === l ? 0 : C[i + 1]; break;
+      case 0x1f: for (i = l; i >= f; i--) A[i] = i === f ? 0 : A[i - 1]; break;
+    }
+  };
+
+  P.pop = function () { const s = this.stack, r = s[0]; s[0] = s[1]; s[1] = s[2]; s[2] = s[3]; s[3] = 0; return r; };
+  P.push = function (v) { const s = this.stack; s[3] = s[2]; s[2] = s[1]; s[1] = s[0]; s[0] = v & 0xffff; };
+  P.cAddr = function () { const c = this.c; return (c[6] << 12) | (c[5] << 8) | (c[4] << 4) | c[3]; };
+
+  P.getS = function (first, count) { let r = 0; for (let i = 0; i < count; i++) if (this.s[first + i]) r |= 1 << i; return r; };
+  P.setS = function (first, count, v) { for (let i = 0; i < count; i++) this.s[first + i] = (v >> i) & 1; };
+
+  P.setFo = function (v) {
+    if (this.fo === v) return;
+    if (this.benderLast) {
+      const w = this.cycle - this.benderLast;
+      if (w !== this.benderPulse) {
+        this.benderPulse = w;
+        if (w <= 20) { this.toneOn = true; this.emit('tone', 375200 / (112 * w)); }
+      }
+    }
+    this.benderLast = this.cycle;
+    this.fo = v;
+  };
+
+  // ----- RAM & peripherals -----
+  P.ramRead = function (addr) { const o = addr * WSIZE; for (let i = 0; i < WSIZE; i++) this.c[i] = this.ram[o + i]; };
+  P.ramWrite = function (addr) { const o = addr * WSIZE; for (let i = 0; i < WSIZE; i++) this.ram[o + i] = this.c[i]; };
+
+  P.pfRead = function (n) {
+    if (this.pfAddr === PF_LCD) { this.lcdRead(n); return true; }
+    if (this.pfAddr === PF_HALFNUT) return true;
+    if (this.pfAddr === PF_TIMER && this.tmPresent) return this.tmRead(n);
+    return false;
+  };
+  P.pfWriteN = function (n) {
+    if (this.pfAddr === PF_LCD) { this.lcdWrite(n); return true; }
+    if (this.pfAddr === PF_HALFNUT) return true;
+    if (this.pfAddr === PF_TIMER && this.tmPresent) return this.tmWrite(n);
+    return false;
+  };
+  P.pfWrite = function () {
+    if (this.pfAddr === PF_LCD) { const c = this.c; this.ann = (c[2] << 8) | (c[1] << 4) | c[0]; this.lcdDirty = true; return true; }
+    if (this.pfAddr === PF_HALFNUT) return true;
+    return false;
+  };
+
+  P.readRegN = function (op) {
+    this.c.fill(0);
+    if ((op >> 6) !== 0) this.ramAddr = (this.ramAddr & ~0x0f) | (op >> 6);
+    const isPf = this.pfRead(op >> 6);
+    if (this.ramExists[this.ramAddr]) this.ramRead(this.ramAddr);
+    else if (!isPf) { /* stray read */ }
+  };
+  P.writeRegN = function (op) {
+    this.ramAddr = (this.ramAddr & ~0x0f) | (op >> 6);
+    this.pfWriteN(op >> 6);
+    if (this.ramExists[this.ramAddr]) { this.ramWrite(this.ramAddr); this.ramDirty = true; }
+  };
+  P.cToData = function () {
+    this.pfWrite();
+    if (this.ramExists[this.ramAddr]) { this.ramWrite(this.ramAddr); this.ramDirty = true; }
+  };
+
+  // ----- LCD (coconut driver pair) -----
+  function rot(r, left) {
+    let t;
+    if (left) { t = r[11]; for (let i = 11; i > 0; i--) r[i] = r[i - 1]; r[0] = t; }
+    else { t = r[0]; for (let i = 0; i < 11; i++) r[i] = r[i + 1]; r[11] = t; }
+  }
+  P.lcdRd = function (regs, chars, dir) {
+    let j = 0; const L = dir === 11, C = this.c;
+    for (let i = 0; i < chars; i++) {
+      if (regs & 1) { C[j++] = this.lcdA[dir]; rot(this.lcdA, L); }
+      if (regs & 2) { C[j++] = this.lcdB[dir]; rot(this.lcdB, L); }
+      if (regs & 4) { C[j++] = this.lcdC[dir]; rot(this.lcdC, L); }
+    }
+  };
+  P.lcdWr = function (regs, chars, dir) {
+    let j = 0; const L = dir !== 11, C = this.c; // rotate toward LEFT - dir
+    for (let i = 0; i < chars; i++) {
+      if (regs & 1) { rot(this.lcdA, L); this.lcdA[dir] = C[j++]; }
+      if (regs & 2) { rot(this.lcdB, L); this.lcdB[dir] = C[j++]; }
+      if (regs & 4) { rot(this.lcdC, L); this.lcdC[dir] = C[j++] & 1; }
+    }
+    this.lcdDirty = true;
+  };
+  P.lcdRead = function (n) {
+    const LT = 11, RT = 0;
+    switch (n) {
+      case 0x0: this.lcdRd(1, 12, LT); break;
+      case 0x1: this.lcdRd(2, 12, LT); break;
+      case 0x2: this.lcdRd(4, 12, LT); break;
+      case 0x3: this.lcdRd(3, 6, LT); break;
+      case 0x4: this.lcdRd(7, 4, LT); break;
+      case 0x5: { const c = this.c; c[2] = this.ann >> 8; c[1] = (this.ann >> 4) & 0xf; c[0] = this.ann & 0xf; } break;
+      case 0x6: this.lcdRd(4, 1, LT); break;
+      case 0x7: this.lcdRd(1, 1, RT); break;
+      case 0x8: this.lcdRd(2, 1, RT); break;
+      case 0x9: this.lcdRd(4, 1, RT); break;
+      case 0xa: this.lcdRd(1, 1, LT); break;
+      case 0xb: this.lcdRd(2, 1, LT); break;
+      case 0xc: this.lcdRd(3, 1, RT); break;
+      case 0xd: this.lcdRd(3, 1, LT); break;
+      case 0xe: this.lcdRd(7, 1, RT); break;
+      case 0xf: this.lcdRd(7, 1, LT); break;
+    }
+  };
+  P.lcdWrite = function (n) {
+    const LT = 11, RT = 0;
+    switch (n) {
+      case 0x0: this.lcdWr(1, 12, LT); break;
+      case 0x1: this.lcdWr(2, 12, LT); break;
+      case 0x2: this.lcdWr(4, 12, LT); break;
+      case 0x3: this.lcdWr(3, 6, LT); break;
+      case 0x4: this.lcdWr(7, 4, LT); break;
+      case 0x5: this.lcdWr(3, 6, RT); break;
+      case 0x6: this.lcdWr(7, 4, RT); break;
+      case 0x7: this.lcdWr(1, 1, LT); break;
+      case 0x8: this.lcdWr(2, 1, LT); break;
+      case 0x9: this.lcdWr(4, 1, LT); break;
+      case 0xa: this.lcdWr(1, 1, RT); break;
+      case 0xb: this.lcdWr(2, 1, RT); break;
+      case 0xc: this.lcdWr(4, 1, RT); break;
+      case 0xd: this.lcdWr(3, 1, RT); break;
+      case 0xe: this.lcdWr(7, 1, LT); break;
+      case 0xf: this.lcdWr(7, 1, RT); break;
+    }
+  };
+
+  // Snapshot of what the LCD shows: 12 cells left->right
+  P.lcdSnapshot = function () {
+    const chars = [], punct = [], ann = [];
+    for (let i = 11; i >= 0; i--) {
+      const b = this.lcdB[i];
+      chars.push((this.lcdC[i] << 6) | ((b & 3) << 4) | this.lcdA[i]);
+      punct.push(b >> 2);
+      ann.push((this.ann >> i) & 1);
+    }
+    return { on: this.lcdEnable, chars, punct, ann };
+  };
+
+  // ----- Phineas timer chip -----
+  P.tmGetBit = function (bit) { return (this.tm.status[bit >> 2] >> (bit & 3)) & 1; };
+  P.tmSetBit = function (bit, v) {
+    const s = this.tm.status, d = bit >> 2, m = 1 << (bit & 3);
+    if (v) s[d] |= m; else s[d] &= ~m;
+  };
+  P.tmFlags = function () {
+    if (!this.tmPresent) { this.extFlag[EF_SR] = 0; this.extFlag[EF_TIMER] = 0; return; }
+    const f = !this.tmGetBit(5) && (this.tmGetBit(0) || this.tmGetBit(1) || this.tmGetBit(2) || this.tmGetBit(3) || this.tmGetBit(4));
+    this.extFlag[EF_SR] = f ? 1 : 0;
+    this.extFlag[EF_TIMER] = f && this.tm.selected ? 1 : 0;
+    if (f && !this.awake) this.wake();
+  };
+  P.tmRead = function (n) {
+    const t = this.tm, c = this.c;
+    if (!t.selected) return false;
+    c.fill(0);
+    switch (n) {
+      case 0: c.set(t.clock[t.sel]); break;
+      case 1: c.set(t.clock[t.sel]); t.hold = true; break;
+      case 2: c.set(t.alarm[t.sel]); break;
+      case 3: if (t.sel) { for (let i = 0; i < 4; i++) c[1 + i] = t.af[i]; } else { for (let i = 0; i < 4; i++) c[i] = t.status[i]; } break;
+      case 4: c.set(t.scratch[t.sel]); break;
+      case 5: for (let i = 0; i < 5; i++) c[i] = t.it[i]; break;
+    }
+    return true;
+  };
+  P.tmWrite = function (n) {
+    const t = this.tm, c = this.c;
+    if (!t.selected) return false;
+    switch (n) {
+      case 0: t.clock[t.sel].set(c); break;
+      case 1: t.clock[t.sel].set(c); t.hold = false; break;
+      case 2: t.alarm[t.sel].set(c); break;
+      case 3:
+        if (t.sel) { for (let i = 0; i < 4; i++) t.af[i] = c[1 + i]; t.af[3] &= 1; }
+        else {
+          if (!(c[0] & 1)) this.tmSetBit(0, false);
+          if (!(c[0] & 2)) this.tmSetBit(1, false);
+          if (!(c[0] & 4)) this.tmSetBit(2, false);
+          if (!(c[0] & 8)) this.tmSetBit(3, false);
+          if (!(c[1] & 1)) this.tmSetBit(4, false);
+          if (!(c[1] & 2)) this.tmSetBit(5, false);
+          this.tmFlags();
+        }
+        break;
+      case 4: t.scratch[t.sel].set(c); break;
+      case 5: for (let i = 0; i < 5; i++) { t.itTc[i] = c[i]; t.it[i] = 0; } this.tmSetBit(10, true); break;
+      case 7: this.tmSetBit(10, false); break;
+      case 8: this.tmSetBit(11 + t.sel, false); break;
+      case 9: this.tmSetBit(11 + t.sel, true); break;
+      case 0xa: this.tmSetBit(8 + t.sel, false); break;
+      case 0xb: this.tmSetBit(8 + t.sel, true); break;
+      case 0xc: this.tmSetBit(6 + t.sel, false); break;
+      case 0xd: this.tmSetBit(6 + t.sel, true); break;
+      case 0xe: t.sel = 1; break;
+      case 0xf: t.sel = 0; break;
+    }
+    return true;
+  };
+  function bcdToNum(r, n) { let v = 0; for (let i = n - 1; i >= 0; i--) v = v * 10 + r[i]; return v; }
+  function numToBcd(v, r, n) { for (let i = 0; i < n; i++) { r[i] = v % 10; v = Math.floor(v / 10); } }
+  const CLOCK_WRAP = 1e14;
+  P.tmIncClock = function (sel, ticks) {
+    const t = this.tm;
+    if (!this.tmGetBit(6 + sel)) return;
+    const old = bcdToNum(t.clock[sel], WSIZE);
+    let nv = old + ticks; const of = nv >= CLOCK_WRAP;
+    if (of) { nv -= CLOCK_WRAP; this.tmSetBit(1 + 2 * sel, true); }
+    numToBcd(nv, t.clock[sel], WSIZE);
+    if (!this.tmGetBit(8 + sel)) return;
+    const al = bcdToNum(t.alarm[sel], WSIZE);
+    const hit = of ? (al > old || al <= nv) : (al > old && al <= nv);
+    if (hit) this.tmSetBit(2 * sel, true);
+  };
+  P.tmIncIt = function (ticks) {
+    const t = this.tm;
+    if (!this.tmGetBit(10)) return;
+    let v = bcdToNum(t.it, 5) + ticks;
+    const tc = bcdToNum(t.itTc, 5);
+    if (v >= tc) { v = 0; this.tmSetBit(4, true); }
+    numToBcd(v, t.it, 5);
+  };
+  // advance the timer by real elapsed hundredths of a second
+  P.timerTick = function (ticks) {
+    if (!this.tmPresent || ticks <= 0) return;
+    this.tmIncClock(0, ticks); this.tmIncClock(1, ticks); this.tmIncIt(ticks);
+    this.tmFlags();
+  };
+  // Set clock A to the host's local time (hundredths of a second since 1900-01-01)
+  P.setClockToHost = function (date) {
+    if (!this.tmPresent) return;
+    const d = date || new Date();
+    const local = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+    const cs = Math.floor((local - Date.UTC(1900, 0, 1)) / 10);
+    numToBcd(cs, this.tm.clock[0], WSIZE);
+  };
+
+  // ----- keyboard -----
+  P.press = function (code) {
+    if (!this.awake && !this.lcdEnable && code !== 0x18) return false;
+    this.keyBuf = code; this.keyDown = true;
+    this.keyRead = false; this.releasePending = false; this.pressCycle = this.cycle;
+    if (this.kbState === KB_IDLE) this.kbState = KB_PRESSED;
+    this.wake();
+    return true;
+  };
+  // A quick click can end before the busy ROM has looked at the keyboard;
+  // keep the key down until the ROM has read it so the press is not lost.
+  P.release = function (force) {
+    if (!force && this.keyDown && !this.keyRead && this.awake) { this.releasePending = true; return; }
+    this.releasePending = false;
+    this.keyDown = false;
+    if (this.kbState === KB_PRESSED) this.kbState = KB_RELEASED;
+  };
+  P.wake = function () {
+    if (!this.awake) { this.awake = true; this.lcdDirty = true; }
+  };
+  P.goSleep = function () {
+    // keyboard scanner
+    if (this.kbState === KB_PRESSED) this.awake = true;
+    else if (this.releasePending) this.release(true);
+    if (this.kbState === KB_WAIT_CYC) {
+      if (this.keyDown) { this.kbState = KB_PRESSED; this.awake = true; } else this.kbState = KB_IDLE;
+    }
+    if (!this.lcdEnable) this.carry = 1;    // deep sleep
+    this.lcdDirty = true;
+  };
+
+  // ----- instruction table -----
+  P.buildOps = function () {
+    const T = new Array(1024);
+    const self = this;
+    const nop = () => {};
+    for (let i = 0; i < 1024; i += 4) {
+      T[i] = nop;
+      T[i + 1] = op => { self.state = S_LONG; self.firstWord = op; self.carry = self.prevCarry; };
+      T[i + 2] = op => self.arith(op);
+      T[i + 3] = op => {
+        let off = (op >> 3) & 0x3f; if (op & 0x200) off -= 64;
+        if (((op >> 2) & 1) === self.prevCarry) self.pc = (self.pc + off - 1) & 0xffff;
+      };
+    }
+    T[0x000] = nop;
+    T[0x040] = nop; // write MLDL: no writable program memory here
+    for (let i = 0; i < 4; i++) T[0x100 + i * 0x40] = op => {
+      const bank = ((op >> 5) & 2) + ((op >> 7) & 1);
+      self.selectBank(self.prevPc, bank);
+    };
+    const itmap = [0xe, 0xc, 0x8, 0x0, 0x1, 0x2, 0x5, 0xa, 0x4, 0x9, 0x3, 0x6, 0xd, 0xb];
+    for (let i = 0; i < WSIZE; i++) {
+      const hi = itmap[i] << 6;
+      T[0x004 + hi] = op => { self.s[tmap[op >> 6]] = 0; };
+      T[0x008 + hi] = op => { self.s[tmap[op >> 6]] = 1; };
+      T[0x00c + hi] = op => { self.carry = self.s[tmap[op >> 6]]; };
+      T[0x014 + hi] = op => { self.carry = ((self.qSel ? self.q : self.p) === tmap[op >> 6]) ? 1 : 0; };
+      T[0x01c + hi] = op => { if (self.qSel) self.q = tmap[op >> 6]; else self.p = tmap[op >> 6]; };
+      T[0x02c + hi] = op => { self.carry = self.extFlag[tmap[op >> 6]]; };
+      T[0x03c + hi] = op => {
+        let j = tmap[op >> 6]; const t = new Uint8Array(WSIZE);
+        for (let k = 0; k < WSIZE; k++) { t[k] = self.c[j++]; if (j >= WSIZE) j = 0; }
+        self.c.set(t);
+      };
+    }
+    T[0x3c4] = () => self.setS(0, 8, 0);
+    T[0x3c8] = () => { if (self.kbState === KB_RELEASED) self.kbState = KB_WAIT_CHK; };
+    T[0x3cc] = () => {
+      self.carry = (self.kbState === KB_PRESSED || self.kbState === KB_RELEASED) ? 1 : 0;
+      if (self.kbState === KB_WAIT_CHK) { self.kbState = KB_WAIT_CYC; self.kbDebounce = 32; }
+    };
+    T[0x3d4] = () => { if (self.qSel) { self.q = self.q === 0 ? WSIZE - 1 : self.q - 1; } else { self.p = self.p === 0 ? WSIZE - 1 : self.p - 1; } };
+    T[0x3dc] = () => { if (self.qSel) { self.q = self.q === WSIZE - 1 ? 0 : self.q + 1; } else { self.p = self.p === WSIZE - 1 ? 0 : self.p + 1; } };
+    for (let i = 0; i < 16; i++) {
+      const hi = i << 6;
+      T[0x010 + hi] = op => {
+        if (self.qSel) { self.c[self.q] = op >> 6; self.q = self.q === 0 ? WSIZE - 1 : self.q - 1; }
+        else { self.c[self.p] = op >> 6; self.p = self.p === 0 ? WSIZE - 1 : self.p - 1; }
+      };
+      T[0x024 + hi] = op => { self.selpf = op >> 6; self.state = S_SELPF; };
+      T[0x028 + hi] = op => self.writeRegN(op);
+      T[0x038 + hi] = op => self.readRegN(op);
+    }
+    const gIdx = () => { const k = self.qSel ? self.q : self.p; return k < WSIZE - 1 ? [k, k + 1] : [0, WSIZE - 1]; };
+    T[0x058] = () => { const [x, y] = gIdx(); self.g[0] = self.c[x]; self.g[1] = self.c[y]; };
+    T[0x098] = () => { const [x, y] = gIdx(); self.c[x] = self.g[0]; self.c[y] = self.g[1]; };
+    T[0x0d8] = () => { const [x, y] = gIdx(); let t = self.g[0]; self.g[0] = self.c[x]; self.c[x] = t; t = self.g[1]; self.g[1] = self.c[y]; self.c[y] = t; };
+    T[0x158] = () => self.m.set(self.c);
+    T[0x198] = () => self.c.set(self.m);
+    T[0x1d8] = () => { const t = Uint8Array.from(self.c); self.c.set(self.m); self.m.set(t); };
+    T[0x258] = () => self.setFo(self.getS(0, 8));
+    T[0x298] = () => self.setS(0, 8, self.fo);
+    T[0x2d8] = () => { const t = self.getS(0, 8); self.setS(0, 8, self.fo); self.setFo(t); };
+    T[0x358] = () => { self.setS(0, 4, self.c[0]); self.setS(4, 4, self.c[1]); };
+    T[0x398] = () => { self.c[0] = self.getS(0, 4); self.c[1] = self.getS(4, 4); };
+    T[0x3d8] = () => {
+      let t = self.getS(0, 4); self.setS(0, 4, self.c[0]); self.c[0] = t;
+      t = self.getS(4, 4); self.setS(4, 4, self.c[1]); self.c[1] = t;
+    };
+    T[0x020] = () => self.pop();
+    T[0x060] = () => { // POWOFF
+      self.activeBank.fill(0); self.awake = false; self.pc = 0; self.sleepPending = true;
+    };
+    T[0x0a0] = () => { self.qSel = false; };
+    T[0x0e0] = () => { self.qSel = true; };
+    T[0x120] = () => { if (self.p === self.q) self.carry = 1; };
+    T[0x160] = () => { self.carry = 0; };           // battery fine
+    T[0x1a0] = () => { self.a.fill(0); self.b.fill(0); self.c.fill(0); };
+    T[0x1e0] = () => { self.pc = self.cAddr(); };
+    T[0x220] = () => { self.c[4] = self.keyBuf >> 4; self.c[3] = self.keyBuf & 0xf; self.keyRead = true; };
+    T[0x260] = () => { self.decimal = false; };
+    T[0x2a0] = () => { self.decimal = true; };
+    T[0x2e0] = () => { self.lcdEnable = false; self.lcdDirty = true; };     // display off
+    T[0x320] = () => { self.lcdEnable = !self.lcdEnable; self.lcdDirty = true; }; // display toggle
+    T[0x360] = () => { if (self.prevCarry) self.pc = self.pop(); };
+    T[0x3a0] = () => { if (!self.prevCarry) self.pc = self.pop(); };
+    T[0x3e0] = () => { self.pc = self.pop(); };
+    T[0x3fc] = nop; // LCD compensation
+    T[0x070] = () => self.n.set(self.c);
+    T[0x0b0] = () => self.c.set(self.n);
+    T[0x0f0] = () => { const t = Uint8Array.from(self.c); self.c.set(self.n); self.n.set(t); };
+    T[0x130] = () => { self.state = S_LDI; };
+    T[0x170] = () => self.push(self.cAddr());
+    T[0x1b0] = () => { const a = self.pop(); self.c[6] = a >> 12; self.c[5] = (a >> 8) & 0xf; self.c[4] = (a >> 4) & 0xf; self.c[3] = a & 0xf; };
+    T[0x230] = () => { self.pc = (self.pc & 0xff00) | self.keyBuf; self.keyRead = true; };
+    T[0x270] = () => {
+      self.ramAddr = ((self.c[2] << 8) | (self.c[1] << 4) | self.c[0]) & 0x3ff;
+      if (self.tm.selected) { self.tm.selected = false; self.tmFlags(); }
+    };
+    T[0x2f0] = () => self.cToData();
+    T[0x330] = () => { self.cxisaAddr = self.cAddr(); self.state = S_CXISA; };
+    T[0x370] = () => { for (let i = 0; i < WSIZE; i++) self.c[i] |= self.a[i]; };
+    T[0x3b0] = () => { for (let i = 0; i < WSIZE; i++) self.c[i] &= self.a[i]; };
+    T[0x3f0] = () => {
+      self.pfAddr = (self.c[1] << 4) | self.c[0];
+      const sel = self.pfAddr === PF_TIMER;
+      if (sel !== self.tm.selected) { self.tm.selected = sel; self.tmFlags(); }
+    };
+    this.ops = T;
+  };
+
+  // execute one word cycle; returns false if asleep
+  P.step = function () {
+    // keyboard debounce scanner
+    if (this.kbState === KB_WAIT_CYC && --this.kbDebounce === 0) {
+      if (this.keyDown) { this.kbState = KB_PRESSED; this.awake = true; } else this.kbState = KB_IDLE;
+    }
+    if (!this.awake) return false;
+    if (this.benderLast && this.cycle - this.benderLast > 20) {
+      this.benderLast = 0; this.benderPulse = 0;
+      if (this.toneOn) { this.toneOn = false; this.emit('tone', 0); }
+    }
+    this.prevPc = this.state === S_CXISA ? this.cxisaAddr : this.pc;
+    const op = this.fetch(this.prevPc);
+    this.prevCarry = this.carry; this.carry = 0;
+    switch (this.state) {
+      case S_NORMAL: this.pc = (this.pc + 1) & 0xffff; this.ops[op](op); break;
+      case S_LONG: {
+        this.pc = (this.pc + 1) & 0xffff; this.state = S_NORMAL;
+        const target = (this.firstWord >> 2) | ((op & 0x3fc) << 6);
+        if ((op & 1) === this.prevCarry) {
+          if (op & 2) this.pc = target;
+          else { this.push(this.pc); this.pc = target; if (this.fetch(this.pc) === 0) this.pc = this.pop(); }
+        }
+        break;
+      }
+      case S_CXISA: this.c[2] = op >> 8; this.c[1] = (op >> 4) & 0xf; this.c[0] = op & 0xf; this.state = S_NORMAL; break;
+      case S_LDI: this.pc = (this.pc + 1) & 0xffff; this.c[2] = op >> 8; this.c[1] = (op >> 4) & 0xf; this.c[0] = op & 0xf; this.state = S_NORMAL; break;
+      case S_SELPF: this.pc = (this.pc + 1) & 0xffff; if ((op & 0x3f) === 3) this.carry = 0; if (op & 1) this.state = S_NORMAL; break;
+    }
+    this.cycle++;
+    if (this.releasePending && (this.keyRead || this.cycle - this.pressCycle > 1500)) this.release(true);
+    if (this.sleepPending) { this.sleepPending = false; this.goSleep(); }
+    return true;
+  };
+
+  // run up to n cycles; returns cycles executed
+  P.run = function (n) {
+    let i = 0;
+    for (; i < n; i++) {
+      if (!this.step()) break;
+      while (this.state !== S_NORMAL && this.awake) { this.step(); i++; }
+    }
+    return i;
+  };
+
+  P.coldReset = function () {
+    this.initCpu(); this.initLcd();
+    this.ram.fill(0);
+    this.initTimer(); this.configRam(this.extraXmem);
+    this.lcdDirty = true; this.ramDirty = true;
+  };
+
+  // ----- reading the user-visible machine state (for the stack view) -----
+  P.reg = function (addr) {
+    const o = addr * WSIZE; return Array.from(this.ram.subarray(o, o + WSIZE));
+  };
+
+  // ----- persistence -----
+  function b64(u8) {
+    let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+    return typeof btoa === 'function' ? btoa(s) : Buffer.from(u8).toString('base64');
+  }
+  function unb64(str, len) {
+    const bin = typeof atob === 'function' ? atob(str) : Buffer.from(str, 'base64').toString('binary');
+    const u = new Uint8Array(len || bin.length); for (let i = 0; i < bin.length && i < u.length; i++) u[i] = bin.charCodeAt(i); return u;
+  }
+  const NUM_FIELDS = ['p', 'q', 'fo', 'carry', 'prevCarry', 'pc', 'prevPc', 'cxisaAddr', 'state', 'firstWord', 'kbState', 'kbDebounce', 'keyBuf', 'ramAddr', 'pfAddr', 'selpf', 'ann'];
+  P.saveState = function () {
+    const st = { v: 1, wall: Date.now() };
+    for (const k of NUM_FIELDS) st[k] = this[k];
+    st.qSel = this.qSel; st.decimal = this.decimal; st.awake = this.awake; st.lcdEnable = this.lcdEnable;
+    st.keyDown = false;
+    for (const k of ['a', 'b', 'c', 'm', 'n', 'g', 's', 'extFlag', 'lcdA', 'lcdB', 'lcdC', 'activeBank']) st[k] = Array.from(this[k]);
+    st.stack = this.stack.slice();
+    st.ram = b64(this.ram);
+    const t = this.tm;
+    st.tm = {
+      sel: t.sel, hold: t.hold, selected: t.selected, status: Array.from(t.status),
+      clock: t.clock.map(x => Array.from(x)), alarm: t.alarm.map(x => Array.from(x)), scratch: t.scratch.map(x => Array.from(x)),
+      it: Array.from(t.it), itTc: Array.from(t.itTc), af: Array.from(t.af)
+    };
+    return st;
+  };
+  P.loadState = function (st) {
+    if (!st || st.v !== 1) return false;
+    for (const k of NUM_FIELDS) if (k in st) this[k] = st[k];
+    this.qSel = st.qSel; this.decimal = st.decimal; this.awake = st.awake; this.lcdEnable = st.lcdEnable;
+    this.keyDown = false;
+    if (this.kbState !== KB_IDLE) this.kbState = KB_IDLE;
+    for (const k of ['a', 'b', 'c', 'm', 'n', 'g', 's', 'extFlag', 'lcdA', 'lcdB', 'lcdC', 'activeBank']) if (st[k]) this[k].set(st[k]);
+    this.stack = st.stack.slice();
+    this.ram.set(unb64(st.ram, 1024 * WSIZE));
+    const t = this.tm, s = st.tm;
+    if (s) {
+      t.sel = s.sel; t.hold = s.hold; t.selected = s.selected; t.status.set(s.status);
+      s.clock.forEach((x, i) => t.clock[i].set(x)); s.alarm.forEach((x, i) => t.alarm[i].set(x)); s.scratch.forEach((x, i) => t.scratch[i].set(x));
+      t.it.set(s.it); t.itTc.set(s.itTc); t.af.set(s.af);
+      // catch the clocks up with the time that passed while closed
+      const ticks = Math.floor((Date.now() - (st.wall || Date.now())) / 10);
+      if (ticks > 0) { this.tmIncClock(0, ticks); this.tmIncClock(1, ticks); }
+    }
+    this.lcdDirty = true; this.ramDirty = true;
+    return true;
+  };
+
+  // ----- number decoding for the stack view / clipboard -----
+  // r: 14 nibbles, index 0 = least significant
+  function decodeReg(r) {
+    const sign = r[13];
+    if (sign === 0 || sign === 9) {
+      let valid = true;
+      for (let i = 3; i <= 12; i++) if (r[i] > 9) valid = false;
+      if (r[0] > 9 || r[1] > 9 || (r[2] !== 0 && r[2] !== 9)) valid = false;
+      if (valid) {
+        let mant = '';
+        for (let i = 12; i >= 3; i--) mant += r[i];
+        let e = r[1] * 10 + r[0];
+        if (r[2] === 9) e = e - 100;
+        return { type: 'num', neg: sign === 9, mant, exp: e };
+      }
+    }
+    if (sign === 1) {
+      let s = '';
+      for (let i = 11; i >= 1; i -= 2) { const b = (r[i] << 4) | r[i - 1]; if (b) s += String.fromCharCode(b); }
+      return { type: 'alpha', text: s };
+    }
+    return { type: 'raw', hex: r.slice().reverse().map(x => x.toString(16)).join('') };
+  }
+
+  function formatNum(d) {
+    if (d.type === 'alpha') return '"' + d.text + '"';
+    if (d.type === 'raw') return d.hex.toUpperCase();
+    if (/^0+$/.test(d.mant)) return '0';
+    const m = d.mant.replace(/0+$/, '');
+    const e = d.exp;
+    let s;
+    if (e >= 0 && e < 10) {
+      const ip = m.slice(0, e + 1).padEnd(e + 1, '0');
+      const fp = m.slice(e + 1);
+      s = ip + (fp ? '.' + fp : '');
+    } else if (e < 0 && e >= -4) {
+      s = '0.' + '0'.repeat(-e - 1) + m;
+    } else {
+      s = m[0] + (m.length > 1 ? '.' + m.slice(1) : '') + 'E' + e;
+    }
+    return (d.neg ? '-' : '') + s;
+  }
+
+  function alphaRegister(regs) {
+    // regs: [M, N, O, P] each 14 nibbles. P holds 3 bytes (bytes 0..2)
+    const bytes = [];
+    const pushReg = (r, nbytes) => { for (let k = nbytes - 1; k >= 0; k--) bytes.push((r[2 * k + 1] << 4) | r[2 * k]); };
+    pushReg(regs[3], 3); pushReg(regs[2], 7); pushReg(regs[1], 7); pushReg(regs[0], 7);
+    let s = '';
+    for (const b of bytes) if (b) s += HP41.charText(b);
+    return s;
+  }
+
+  // text for an HP-41 character byte (rough mapping of the special characters)
+  HP41.charText = function (b) {
+    const special = { 0x0c: 'μ', 0x0d: '∠', 0x1d: '≠', 0x7e: 'Σ', 0x7f: '├', 0x00: '◆', 0x60: '⊤', 0x7b: 'π' };
+    if (special[b] !== undefined) return special[b];
+    if (b >= 0x20 && b < 0x7f) return String.fromCharCode(b);
+    return '·';
+  };
+
+  HP41.decodeReg = decodeReg;
+  HP41.formatNum = formatNum;
+  HP41.alphaRegister = alphaRegister;
+  HP41.parseImage = parseImage;
+  HP41.CYCLES_PER_SEC = CYCLES_PER_SEC;
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = HP41;
+  else root.HP41 = HP41;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script id="prog-src">
+/* HP-41 user-program codec.
+   - read programs out of emulated memory (byte stream between the curtain and .END.)
+   - decode bytes (.raw files or memory) to a text listing
+   - turn a text listing into keystrokes that the real ROM keys in, line by line */
+(function (root) {
+  'use strict';
+
+  const ONE = {
+    0x40: '+', 0x41: '-', 0x42: '*', 0x43: '/', 0x44: 'X<Y?', 0x45: 'X>Y?', 0x46: 'X<=Y?', 0x47: 'Σ+',
+    0x48: 'Σ-', 0x49: 'HMS+', 0x4a: 'HMS-', 0x4b: 'MOD', 0x4c: '%', 0x4d: '%CH', 0x4e: 'P-R', 0x4f: 'R-P',
+    0x50: 'LN', 0x51: 'X^2', 0x52: 'SQRT', 0x53: 'Y^X', 0x54: 'CHS', 0x55: 'E^X', 0x56: 'LOG', 0x57: '10^X',
+    0x58: 'E^X-1', 0x59: 'SIN', 0x5a: 'COS', 0x5b: 'TAN', 0x5c: 'ASIN', 0x5d: 'ACOS', 0x5e: 'ATAN', 0x5f: 'DEC',
+    0x60: '1/X', 0x61: 'ABS', 0x62: 'FACT', 0x63: 'X≠0?', 0x64: 'X>0?', 0x65: 'LN1+X', 0x66: 'X<0?', 0x67: 'X=0?',
+    0x68: 'INT', 0x69: 'FRC', 0x6a: 'D-R', 0x6b: 'R-D', 0x6c: 'HMS', 0x6d: 'HR', 0x6e: 'RND', 0x6f: 'OCT',
+    0x70: 'CLΣ', 0x71: 'X<>Y', 0x72: 'PI', 0x73: 'CLST', 0x74: 'R^', 0x75: 'RDN', 0x76: 'LASTX', 0x77: 'CLX',
+    0x78: 'X=Y?', 0x79: 'X≠Y?', 0x7a: 'SIGN', 0x7b: 'X<=0?', 0x7c: 'MEAN', 0x7d: 'SDEV', 0x7e: 'AVIEW', 0x7f: 'CLD',
+    0x80: 'DEG', 0x81: 'RAD', 0x82: 'GRAD', 0x83: 'ENTER^', 0x84: 'STOP', 0x85: 'RTN', 0x86: 'BEEP', 0x87: 'CLA',
+    0x88: 'ASHF', 0x89: 'PSE', 0x8a: 'CLRG', 0x8b: 'AOFF', 0x8c: 'AON', 0x8d: 'OFF', 0x8e: 'PROMPT', 0x8f: 'ADV'
+  };
+  const PARAM = {
+    0x90: 'RCL', 0x91: 'STO', 0x92: 'ST+', 0x93: 'ST-', 0x94: 'ST*', 0x95: 'ST/', 0x96: 'ISG', 0x97: 'DSE',
+    0x98: 'VIEW', 0x99: 'ΣREG', 0x9a: 'ASTO', 0x9b: 'ARCL', 0x9c: 'FIX', 0x9d: 'SCI', 0x9e: 'ENG', 0x9f: 'TONE',
+    0xa8: 'SF', 0xa9: 'CF', 0xaa: 'FS?C', 0xab: 'FC?C', 0xac: 'FS?', 0xad: 'FC?', 0xce: 'X<>', 0xcf: 'LBL'
+  };
+  const ONE_DIGIT = { FIX: 1, SCI: 1, ENG: 1, TONE: 1 };
+  const STACK = { 0x70: 'T', 0x71: 'Z', 0x72: 'Y', 0x73: 'X', 0x74: 'L', 0x75: 'M', 0x76: 'N', 0x77: 'O', 0x78: 'P', 0x79: 'Q', 0x7a: '├', 0x7b: 'a', 0x7c: 'b', 0x7d: 'c', 0x7e: 'd', 0x7f: 'e' };
+
+  // HP-41 character byte -> text, and back
+  const CHAR_OUT = { 0x0c: 'μ', 0x0d: '∠', 0x1d: '≠', 0x7e: 'Σ', 0x7f: '├', 0x5e: '^' };
+  const charText = b => CHAR_OUT[b] !== undefined ? CHAR_OUT[b] : (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '\\x' + b.toString(16).padStart(2, '0'));
+
+  function fmtPostfix(p, labelCtx) {
+    const ind = (p & 0x80) ? 'IND ' : '';
+    const v = p & 0x7f;
+    if (v >= 0x70) {
+      // stack registers (and local labels a-e)
+      if (labelCtx && !ind && v >= 0x7b) return STACK[v];
+      return ind + STACK[v];
+    }
+    if (labelCtx && !ind && v >= 0x66) return String.fromCharCode(65 + v - 0x66);
+    return ind + String(v).padStart(2, '0');
+  }
+
+  // ---- decode a byte array into instructions ----
+  function decode(bytes, xromName) {
+    const out = [];
+    let i = 0;
+    const n = bytes.length;
+    const text = (from, len) => { let s = ''; for (let k = 0; k < len && from + k < n; k++) s += charText(bytes[from + k]); return s; };
+    while (i < n) {
+      const b = bytes[i];
+      const start = i;
+      let s = null, len = 1, end = false, dotEnd = false, label = null;
+      if (b === 0x00) { i++; continue; }
+      else if (b <= 0x0f) s = 'LBL ' + String(b - 1).padStart(2, '0');
+      else if (b <= 0x1c) {
+        let mant = '', exp = '', inExp = false, mNeg = false, eNeg = false;
+        while (i + len - 1 < n && bytes[i + len - 1] >= 0x10 && bytes[i + len - 1] <= 0x1c) {
+          const d = bytes[i + len - 1];
+          if (d === 0x1b) inExp = true;
+          else if (d === 0x1c) { if (inExp) eNeg = !eNeg; else mNeg = !mNeg; }
+          else { const ch = d === 0x1a ? '.' : String(d - 0x10); if (inExp) exp += ch; else mant += ch; }
+          len++;
+        }
+        len--;
+        s = (mNeg ? '-' : '') + mant + (inExp ? 'E' + (eNeg ? '-' : '') + exp : '');
+      } else if (b === 0x1d || b === 0x1e || b === 0x1f) {
+        const l = bytes[i + 1] & 0x0f; len = 2 + l;
+        s = (b === 0x1d ? 'GTO ' : b === 0x1e ? 'XEQ ' : 'W ') + '"' + text(i + 2, l) + '"';
+      } else if (b >= 0x20 && b <= 0x2f) s = 'RCL ' + String(b - 0x20).padStart(2, '0');
+      else if (b >= 0x30 && b <= 0x3f) s = 'STO ' + String(b - 0x30).padStart(2, '0');
+      else if (ONE[b]) s = ONE[b];
+      else if (PARAM[b]) {
+        len = 2; const nm = PARAM[b], p = bytes[i + 1];
+        if (ONE_DIGIT[nm] && !(p & 0x80)) s = nm + ' ' + String(p & 0x7f);
+        else s = nm + ' ' + fmtPostfix(p, nm === 'LBL');
+        if (nm === 'LBL') label = s.slice(4);
+      } else if (b >= 0xa0 && b <= 0xa7) {
+        len = 2; const id = ((b & 7) << 2) | (bytes[i + 1] >> 6), fn = bytes[i + 1] & 0x3f;
+        s = (xromName && xromName(id, fn)) || ('XROM ' + String(id).padStart(2, '0') + ',' + String(fn).padStart(2, '0'));
+      } else if (b === 0xae) {
+        len = 2; const p = bytes[i + 1];
+        s = ((p & 0x80) ? 'XEQ IND ' : 'GTO IND ') + fmtPostfix(p & 0x7f, false);
+      } else if (b >= 0xb1 && b <= 0xbf) { len = 2; s = 'GTO ' + String((b & 0x0f) - 1).padStart(2, '0'); }
+      else if (b >= 0xc0 && b <= 0xcd) {
+        const t = bytes[i + 2];
+        if (t >= 0xf0) { const l = (t & 0x0f) - 1; len = 4 + l; s = 'LBL "' + text(i + 4, l) + '"'; label = s.slice(4); }
+        else { len = 3; end = true; dotEnd = !!(t & 0x20); s = dotEnd ? '.END.' : 'END'; }
+      } else if (b >= 0xd0 && b <= 0xdf) { len = 3; s = 'GTO ' + fmtPostfix(bytes[i + 2] & 0x7f, true); }
+      else if (b >= 0xe0 && b <= 0xef) { len = 3; s = 'XEQ ' + fmtPostfix(bytes[i + 2] & 0x7f, true); }
+      else if (b >= 0xf0) {
+        const l = b & 0x0f; len = 1 + l;
+        if (l && bytes[i + 1] === 0x7f) s = '├"' + text(i + 2, l - 1) + '"';
+        else s = '"' + text(i + 1, l) + '"';
+      } else s = '(byte ' + b.toString(16) + ')';
+      out.push({ text: s, start, len, end, dotEnd, label });
+      i = start + len;
+    }
+    return out;
+  }
+
+  // ---- XROM names from the loaded ROM pages (function address table) ----
+  function xromTable(calc, CH) {
+    const names = {};
+    const byName = {};
+    for (let bank = 0; bank < calc.rom.length; bank++) for (let page = 3; page < 16; page++) {
+      const w = calc.rom[bank][page];
+      if (!w) continue;
+      const id = w[0], count = w[1];
+      if (!(id >= 1 && id <= 31 && count >= 1 && count <= 64)) continue;
+      for (let fn = 0; fn < count; fn++) {
+        const hi = w[2 + 2 * fn], lo = w[3 + 2 * fn];
+        if (hi & 0x200) continue;     // user-code function: name not in this form
+        const addr = ((hi & 0xff) << 8) | (lo & 0xff);
+        let s = '';
+        for (let k = 1; k < 16; k++) {
+          const ch = w[(addr - k) & 0xfff];
+          s += CH.TXT[ch & 0x3f] || '?';
+          if (ch & 0x80) break;
+        }
+        if (fn === 0 || !s) continue;
+        names[id + ',' + fn] = s;
+        byName[s] = [id, fn];
+      }
+    }
+    return { name: (id, fn) => names[id + ',' + fn], byName };
+  }
+
+  // ---- read user memory ----
+  function readMemory(calc) {
+    const c = calc.reg(0x0d);
+    const endReg = (c[2] << 8) | (c[1] << 4) | c[0];
+    const curtain = (c[5] << 8) | (c[4] << 4) | c[3];
+    const bytes = [];
+    if (curtain > 0x3ff || endReg > curtain) return { bytes, endReg, curtain };
+    for (let a = curtain - 1; a >= endReg; a--) {
+      const r = calc.reg(a);
+      for (let k = 6; k >= 0; k--) bytes.push((r[2 * k + 1] << 4) | r[2 * k]);
+    }
+    return { bytes, endReg, curtain };
+  }
+
+  function programs(calc, CH) {
+    const { bytes } = readMemory(calc);
+    const xr = xromTable(calc, CH);
+    const ins = decode(bytes, xr.name);
+    const progs = [];
+    let cur = null;
+    for (const it of ins) {
+      if (!cur) cur = { lines: [], first: it.start, name: null };
+      if (it.dotEnd) {
+        if (cur.lines.length) { cur.lines.push('END'); cur.raw = bytes.slice(cur.first, it.start).concat([0xc0, 0x00, 0x2f]); progs.push(cur); }
+        cur = null; break;
+      }
+      cur.lines.push(it.text);
+      if (!cur.name && it.label && it.label.startsWith('"')) cur.name = it.label.slice(1, -1);
+      if (it.end) { cur.raw = bytes.slice(cur.first, it.start).concat([0xc0, 0x00, 0x2f]); progs.push(cur); cur = null; }
+    }
+    progs.forEach((p, i) => { if (!p.name) p.name = 'PROGRAM ' + (i + 1); });
+    return progs;
+  }
+
+  function listing(prog) {
+    const w = String(prog.lines.length).length < 2 ? 2 : String(prog.lines.length).length;
+    return prog.lines.map((t, i) => String(i + 1).padStart(w, '0') + ' ' + t).join('\n') + '\n';
+  }
+
+  function rawToListing(bytes, calc, CH) {
+    const xr = calc ? xromTable(calc, CH) : { name: () => null };
+    const ins = decode(Array.from(bytes), xr.name);
+    const lines = [];
+    for (const it of ins) { if (it.dotEnd) break; lines.push(it.text); }
+    if (!lines.length || !/^END$/.test(lines[lines.length - 1])) lines.push('END');
+    return lines.map((t, i) => String(i + 1).padStart(2, '0') + ' ' + t).join('\n') + '\n';
+  }
+
+  // ---- listing -> keystrokes ----
+  const K = {
+    SPLUS: 0x10, INV: 0x30, SQRT: 0x70, LOG: 0x80, LN: 0xc0, XY: 0x11, RDN: 0x31, SIN: 0x71, COS: 0x81, TAN: 0xc1,
+    SHIFT: 0x12, XEQ: 0x32, STO: 0x72, RCL: 0x82, SST: 0xc2, ENTER: 0x13, CHS: 0x73, EEX: 0x83, BACK: 0xc3,
+    MINUS: 0x14, PLUS: 0x15, TIMES: 0x16, DIV: 0x17, DOT: 0x77, RS: 0x87, ALPHA: 0xc4, PRGM: 0xc5, USER: 0xc6
+  };
+  const DIG = [0x37, 0x36, 0x76, 0x86, 0x35, 0x75, 0x85, 0x34, 0x74, 0x84];
+  const LETTERKEY = {};
+  'ABCDE'.split('').forEach((l, i) => LETTERKEY[l] = [0x10, 0x30, 0x70, 0x80, 0xc0][i]);
+  'FGHIJ'.split('').forEach((l, i) => LETTERKEY[l] = [0x11, 0x31, 0x71, 0x81, 0xc1][i]);
+  Object.assign(LETTERKEY, { K: 0x32, L: 0x72, M: 0x82, N: 0x13, O: 0x73, P: 0x83 });
+  'QRST'.split('').forEach((l, i) => LETTERKEY[l] = [0x14, 0x34, 0x74, 0x84][i]);
+  'UVWX'.split('').forEach((l, i) => LETTERKEY[l] = [0x15, 0x35, 0x75, 0x85][i]);
+  Object.assign(LETTERKEY, { Y: 0x16, Z: 0x36 });
+  // characters typed in ALPHA mode
+  const ALPHA_CH = {};
+  for (const l in LETTERKEY) ALPHA_CH[l] = [LETTERKEY[l]];
+  Object.assign(ALPHA_CH, { '=': [0x76], '?': [0x86], ':': [0x17], ' ': [0x37], ',': [0x77] });
+  const SH = (k) => [K.SHIFT, k];
+  'abcde'.split('').forEach((l, i) => ALPHA_CH[l] = SH([0x10, 0x30, 0x70, 0x80, 0xc0][i]));
+  Object.assign(ALPHA_CH, {
+    'Σ': SH(0x11), '%': SH(0x31), '≠': SH(0x71), '<': SH(0x81), '>': SH(0xc1), '^': SH(0x13), '↑': SH(0x13),
+    '∠': SH(0x73), '$': SH(0x83), '-': SH(0x14), '+': SH(0x15), '*': SH(0x16), '/': SH(0x17), '.': SH(0x77)
+  });
+  for (let d = 0; d <= 9; d++) ALPHA_CH[String(d)] = SH(DIG[d]);
+
+  function alphaKeys(text, lineNo) {
+    const out = [];
+    for (const ch of text) {
+      const k = ALPHA_CH[ch] || ALPHA_CH[ch.toUpperCase && /[f-z]/.test(ch) ? ch.toUpperCase() : ch];
+      if (!k) throw new Error('Line ' + lineNo + ': the character "' + ch + '" cannot be keyed on an HP-41');
+      out.push(...k);
+    }
+    return out;
+  }
+
+  const ALIAS = {
+    'ENTER': 'ENTER^', 'ENTER↑': 'ENTER^', 'R↑': 'R^', 'RUP': 'R^', 'R↓': 'RDN', 'RDOWN': 'RDN',
+    'X↑2': 'X^2', 'X²': 'X^2', '√X': 'SQRT', 'Y↑X': 'Y^X', 'YˣX': 'Y^X', 'E↑X': 'E^X', '10↑X': '10^X', 'E↑X-1': 'E^X-1',
+    'X#Y?': 'X≠Y?', 'X!=Y?': 'X≠Y?', 'X<>Y?': 'X≠Y?', 'X#0?': 'X≠0?', 'X!=0?': 'X≠0?', 'X≤Y?': 'X<=Y?', 'X≤0?': 'X<=0?',
+    'SUM+': 'Σ+', 'S+': 'Σ+', 'SUM-': 'Σ-', 'S-': 'Σ-', 'CLSUM': 'CLΣ', 'CLS': 'CLΣ', 'SUMREG': 'ΣREG', 'SREG': 'ΣREG',
+    'ST×': 'ST*', 'ST÷': 'ST/', '×': '*', '÷': '/', '−': '-', 'π': 'PI', 'X≷Y': 'X<>Y', 'X⇄Y': 'X<>Y', 'X<->Y': 'X<>Y',
+    'R/S': 'STOP', 'LAST X': 'LASTX', 'CL X': 'CLX', '%CHG': '%CH', 'P→R': 'P-R', 'R→P': 'R-P', 'D→R': 'D-R', 'R→D': 'R-D'
+  };
+  const KNOWN = new Set([...Object.values(ONE), ...Object.values(PARAM), 'GTO', 'XEQ', 'END']);
+  const STO_OPS = { 'STO': [], 'RCL': [], 'ST+': [K.PLUS], 'ST-': [K.MINUS], 'ST*': [K.TIMES], 'ST/': [K.DIV] };
+  const STACK_KEY = { X: 0x85, Y: 0x16, Z: 0x36, T: 0x84, L: 0x72 };
+
+  function argKeys(arg, name, lineNo, labelCtx) {
+    arg = arg.trim();
+    const keys = [];
+    let m;
+    if ((m = /^IND\s+(.+)$/i.exec(arg))) { keys.push(K.SHIFT); arg = m[1].trim(); labelCtx = false; }
+    if ((m = /^\.?\s*([XYZTL])$/i.exec(arg)) && !(labelCtx && /^[A-J]$/.test(arg))) {
+      keys.push(K.DOT, STACK_KEY[m[1].toUpperCase()]); return keys;
+    }
+    // local alpha labels are keyed as one letter in ALPHA mode
+    if (labelCtx && /^[A-J]$/.test(arg)) { keys.push(K.ALPHA, LETTERKEY[arg], K.ALPHA); return keys; }
+    if (labelCtx && /^[a-e]$/.test(arg)) { keys.push(K.ALPHA, K.SHIFT, LETTERKEY[arg.toUpperCase()], K.ALPHA); return keys; }
+    if (labelCtx && (m = /^"(.*)"$/.exec(arg))) { keys.push(K.ALPHA, ...alphaKeys(m[1], lineNo), K.ALPHA); return keys; }
+    if (/^\d{1,3}$/.test(arg)) {
+      const v = parseInt(arg, 10);
+      if (ONE_DIGIT[name] && !keys.length) { if (v > 9) throw new Error('Line ' + lineNo + ': ' + name + ' takes one digit'); keys.push(DIG[v]); return keys; }
+      if (v > 99) { keys.push(K.EEX); const s = String(v).padStart(3, '0'); for (const ch of s) keys.push(DIG[+ch]); return keys; }
+      const s = String(v).padStart(2, '0'); for (const ch of s) keys.push(DIG[+ch]); return keys;
+    }
+    throw new Error('Line ' + lineNo + ': cannot read the argument "' + arg + '"');
+  }
+
+  function numberKeys(t, lineNo) {
+    const m = /^([-+]?)(\d*\.?\d*)(?:\s*E\s*([-+]?)(\d+))?$/i.exec(t.replace(/\s+/g, ''));
+    if (!m || (!m[2] && !m[4])) throw new Error('Line ' + lineNo + ': not a number "' + t + '"');
+    const keys = [];
+    for (const ch of m[2]) keys.push(ch === '.' ? K.DOT : DIG[+ch]);
+    if (m[1] === '-') keys.push(K.CHS);
+    if (m[4] !== undefined) {
+      keys.push(K.EEX);
+      for (const ch of m[4]) keys.push(DIG[+ch]);
+      if (m[3] === '-') keys.push(K.CHS);
+    }
+    return keys;
+  }
+
+  // Parse a text listing; returns {keys, lines, programs}
+  function listingToKeys(text, knownNames, memoryLabels) {
+    const known = new Set([...KNOWN, ...(knownNames || [])]);
+    // global labels in this listing and already in memory: a function keyed by name
+    // (XEQ "NAME") is shadowed by a program label of the same name, as on the real 41
+    const labels = new Set((memoryLabels || []).map(x => x.toUpperCase()));
+    for (const m of text.matchAll(/LBL\s*[⊤T]?\s*"([^"]+)"/gi)) labels.add(m[1].toUpperCase());
+    const keys = [];
+    const GTO_DOTDOT = [K.SHIFT, K.RCL, K.DOT, K.DOT];
+    keys.push(...GTO_DOTDOT, K.PRGM);
+    let count = 0, progs = 0, pendingEnd = false;
+    const lines = text.replace(/\r/g, '').split('\n');
+    for (let ln = 0; ln < lines.length; ln++) {
+      const lineNo = ln + 1;
+      let t = lines[ln].replace(/\t/g, ' ').trim();
+      if (!t || /^(#|;|\/\/)/.test(t)) continue;
+      t = t.replace(/^[◆▸>*]?\s*\d{1,4}\s*[◆▸:.)]?\s+/, '');   // line number
+      t = t.replace(/^[◆▸]\s*/, '').trim();
+      if (!t) continue;
+      t = t.replace(/[“”]/g, '"').replace(/^(LBL|GTO|XEQ)\s*T"/i, '$1 "').replace(/^(LBL|GTO|XEQ)\s*⊤(.*)$/i, '$1 "$2"');
+      if (/^\.END\.$/i.test(t)) break;
+      if (pendingEnd) { keys.push(...GTO_DOTDOT); pendingEnd = false; }
+      count++;
+      let m;
+      if (/^END$/i.test(t)) { pendingEnd = true; progs++; continue; }
+      // text lines
+      if ((m = /^(├|\|-|>|APPEND\s*)\s*"(.*)"?$/i.exec(t))) { keys.push(K.ALPHA, K.SHIFT, K.XEQ, ...alphaKeys(m[2].replace(/"$/, ''), lineNo), K.ALPHA); continue; }
+      if ((m = /^"(.*)"$/.exec(t)) || (m = /^"(.*)$/.exec(t))) { keys.push(K.ALPHA, ...alphaKeys(m[1], lineNo), K.ALPHA); continue; }
+      // numbers
+      if (/^[-+]?(\d+\.?\d*|\.\d+|\d*\.?\d*\s*E\s*[-+]?\d+)$/i.test(t)) {
+        // PRGM off/on ends digit entry, so a following number or CHS starts a new line
+        keys.push(...numberKeys(t, lineNo), K.PRGM, K.PRGM); continue;
+      }
+      // name + optional argument
+      m = /^(\S+)(?:\s+(.*))?$/.exec(t);
+      const token = m[1];
+      let name = m[1].toUpperCase().replace(/[×]/g, '*'), arg = (m[2] || '').trim();
+      if (ALIAS[name]) name = ALIAS[name];
+      if (/^(LAST|CL)$/.test(name) && /^X$/i.test(arg)) { name = name === 'LAST' ? 'LASTX' : 'CLX'; arg = ''; }
+      if ((m = /^XROM\s*(\d+)\s*,\s*(\d+)$/i.exec(t))) throw new Error('Line ' + lineNo + ': XROM ' + m[1] + ',' + m[2] + ' needs its module loaded');
+      if (name === 'LBL' && !arg) throw new Error('Line ' + lineNo + ': LBL needs a label');
+      if (name === 'LBL') { keys.push(K.SHIFT, K.STO, ...argKeys(arg, name, lineNo, true)); continue; }
+      if (name === 'GTO') { if (/^IND/i.test(arg)) keys.push(K.SHIFT, K.RCL, ...argKeys(arg, name, lineNo, false)); else keys.push(K.SHIFT, K.RCL, ...argKeys(arg, name, lineNo, true)); continue; }
+      if (name === 'XEQ') { if (/^IND/i.test(arg)) keys.push(K.XEQ, ...argKeys(arg, name, lineNo, false)); else keys.push(K.XEQ, ...argKeys(arg, name, lineNo, true)); continue; }
+      if (STO_OPS[name]) {
+        if (!arg) throw new Error('Line ' + lineNo + ': ' + name + ' needs a register');
+        keys.push(name === 'RCL' ? K.RCL : K.STO, ...STO_OPS[name], ...argKeys(arg, name, lineNo, false)); continue;
+      }
+      if (!known.has(name)) {
+        // a user program called by name in the listing is fine as XEQ "NAME"; anything else is a typo
+        throw new Error('Line ' + lineNo + ': unknown function "' + token + '"');
+      }
+      if (labels.has(name) && name !== 'CHS' && name !== 'ENTER^')
+        throw new Error('Line ' + lineNo + ': ' + name + ' is also a program label, so the calculator would key XEQ "' + name + '" (a call to that program) instead of the ' + name + ' function. Rename the label and load it again.');
+      if (name === 'CHS') { keys.push(K.CHS); continue; }
+      if (name === 'ENTER^') { keys.push(K.ENTER); continue; }
+      keys.push(K.XEQ, K.ALPHA, ...alphaKeys(name, lineNo), K.ALPHA);
+      if (arg) keys.push(...argKeys(arg, name, lineNo, false));
+      else if (PARAM_NAMES.has(name)) throw new Error('Line ' + lineNo + ': ' + name + ' needs an argument');
+    }
+    if (count && !pendingEnd) progs++;
+    keys.push(K.PRGM, ...GTO_DOTDOT);
+    return { keys, lines: count, programs: progs };
+  }
+  const PARAM_NAMES = new Set(Object.values(PARAM));
+
+  function memoryLabels(calc, CH) {
+    const ins = decode(readMemory(calc).bytes, null);
+    return ins.filter(i => i.label && i.label.startsWith('"')).map(i => i.label.slice(1, -1));
+  }
+
+  const api = { memoryLabels, decode, programs, listing, rawToListing, listingToKeys, readMemory, xromTable };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.HP41PROG = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script id="basic-src">
+/* Built-in RPN engine: lets the calculator work before any HP ROM is loaded.
+   It follows HP-41 conventions (stack lift, LASTx, FIX/SCI/ENG display,
+   prompts, flags, statistics registers, ALPHA) for keyboard use.
+   Programs, CATALOG, ASN and the CX time functions need the real ROM. */
+(function (root) {
+  'use strict';
+
+  const CODES = {
+    SPLUS: 0x10, INV: 0x30, SQRT: 0x70, LOG: 0x80, LN: 0xc0,
+    XY: 0x11, RDN: 0x31, SIN: 0x71, COS: 0x81, TAN: 0xc1,
+    SHIFT: 0x12, XEQ: 0x32, STO: 0x72, RCL: 0x82, SST: 0xc2,
+    ENTER: 0x13, CHS: 0x73, EEX: 0x83, BACK: 0xc3,
+    MINUS: 0x14, PLUS: 0x15, TIMES: 0x16, DIV: 0x17,
+    D0: 0x37, D1: 0x36, D2: 0x76, D3: 0x86, D4: 0x35, D5: 0x75, D6: 0x85, D7: 0x34, D8: 0x74, D9: 0x84,
+    DOT: 0x77, RS: 0x87, ON: 0x18, USER: 0xc6, PRGM: 0xc5, ALPHA: 0xc4
+  };
+  const DIGIT_OF = {};
+  [CODES.D0, CODES.D1, CODES.D2, CODES.D3, CODES.D4, CODES.D5, CODES.D6, CODES.D7, CODES.D8, CODES.D9].forEach((c, i) => DIGIT_OF[c] = i);
+  // top-row shortcut digits in register prompts (Σ+ = 01 ... TAN = 10)
+  const TOPROW = { 0x10: 1, 0x30: 2, 0x70: 3, 0x80: 4, 0xc0: 5, 0x11: 6, 0x31: 7, 0x71: 8, 0x81: 9, 0xc1: 10 };
+  // ALPHA keyboard (unshifted / shifted)
+  const ALPHA_KEY = {
+    0x10: 'A', 0x30: 'B', 0x70: 'C', 0x80: 'D', 0xc0: 'E', 0x11: 'F', 0x31: 'G', 0x71: 'H', 0x81: 'I', 0xc1: 'J',
+    0x32: 'K', 0x72: 'L', 0x82: 'M', 0x13: 'N', 0x73: 'O', 0x83: 'P', 0x14: 'Q', 0x34: 'R', 0x74: 'S', 0x84: 'T',
+    0x15: 'U', 0x35: 'V', 0x75: 'W', 0x85: 'X', 0x16: 'Y', 0x36: 'Z', 0x76: '=', 0x86: '?', 0x17: ':', 0x37: ' ', 0x77: ','
+  };
+  const ALPHA_SHIFT = {
+    0x10: 'a', 0x30: 'b', 0x70: 'c', 0x80: 'd', 0xc0: 'e', 0x11: 'Σ', 0x31: '%', 0x71: '≠', 0x81: '<', 0xc1: '>',
+    0x13: '^', 0x73: '∠', 0x83: '$', 0x14: '-', 0x15: '+', 0x16: '*', 0x17: '/', 0x77: '.',
+    0x37: '0', 0x36: '1', 0x76: '2', 0x86: '3', 0x35: '4', 0x75: '5', 0x85: '6', 0x34: '7', 0x74: '8', 0x84: '9'
+  };
+  const STACK_LETTER = { 0x85: 'X', 0x16: 'Y', 0x36: 'Z', 0x84: 'T', 0x72: 'L' };
+
+  const r10 = (v) => (v === 0 || !isFinite(v)) ? v : Number(v.toPrecision(10));
+
+  function Basic41(CH) {
+    this.CH = CH;
+    this.listeners = {};
+    this.reset();
+  }
+  const P = Basic41.prototype;
+
+  P.reset = function () {
+    this.x = 0; this.y = 0; this.z = 0; this.t = 0; this.l = 0;
+    this.regs = new Array(100).fill(0);
+    this.flags = new Array(56).fill(false);
+    this.flags[28] = true; this.flags[29] = true;    // radix '.', digit grouping on
+    this.disp = 'FIX'; this.digits = 4; this.angle = 'DEG';
+    this.alpha = ''; this.alphaMode = false; this.alphaEntry = false;
+    this.shift = false; this.user = false; this.power = true;
+    this.entry = null;      // {mant:'', exp:null, neg:false, eneg:false}
+    this.lift = true;
+    this.prompt = null;     // {kind, name, digits, buf, op, ind, dot}
+    this.msg = null;        // temporary message text
+    this.sreg = 11;
+  };
+  P.on = function (ev, fn) { this.listeners[ev] = fn; };
+  P.emit = function (ev, a) { const f = this.listeners[ev]; if (f) f(a); };
+
+  // ---------- stack ----------
+  P.push = function (v) { this.t = this.z; this.z = this.y; this.y = this.x; this.x = v; };
+  P.drop = function () { this.x = this.y; this.y = this.z; this.z = this.t; };
+  P.finishEntry = function () {
+    if (!this.entry) return;
+    this.x = r10(this.entryValue());
+    this.entry = null;
+  };
+  P.entryValue = function () {
+    const e = this.entry;
+    let s = (e.mant === '' || e.mant === '.') ? '1' : e.mant;
+    if (e.mant === '' && e.exp === null) s = '0';
+    let v = parseFloat(s);
+    if (e.exp !== null) v = v * Math.pow(10, (e.eneg ? -1 : 1) * (parseInt(e.exp || '0', 10)));
+    return e.neg ? -v : v;
+  };
+  P.result = function (v) {
+    if (typeof v !== 'number' || isNaN(v)) throw 'DATA ERROR';
+    if (!isFinite(v) || Math.abs(v) >= 1e100) { if (!this.flags[24]) throw 'OUT OF RANGE'; v = Math.sign(v) * 9.999999999e99; }
+    if (v !== 0 && Math.abs(v) < 1e-99) v = 0;
+    return r10(v);
+  };
+  P.unary = function (fn) {
+    this.finishEntry();
+    const v = this.result(fn(this.x));
+    this.l = this.x; this.x = v; this.lift = true;
+  };
+  P.binary = function (fn) {
+    this.finishEntry();
+    const v = this.result(fn(this.y, this.x));
+    this.l = this.x; this.drop(); this.x = v; this.lift = true;
+  };
+  P.toRad = function (a) { return this.angle === 'DEG' ? a * Math.PI / 180 : this.angle === 'GRAD' ? a * Math.PI / 200 : a; };
+  P.fromRad = function (a) { return this.angle === 'DEG' ? a * 180 / Math.PI : this.angle === 'GRAD' ? a * 200 / Math.PI : a; };
+  P.trig = function (f, v) {
+    const a = this.toRad(v);
+    // exact zeros for multiples of 90 degrees
+    if (this.angle !== 'RAD') {
+      const q = this.angle === 'DEG' ? v / 90 : v / 100;
+      if (Number.isInteger(q)) {
+        const m = ((q % 4) + 4) % 4;
+        if (f === 'sin') return [0, 1, 0, -1][m];
+        if (f === 'cos') return [1, 0, -1, 0][m];
+        if (f === 'tan') { if (m % 2) throw 'OUT OF RANGE'; return 0; }
+      }
+    }
+    return Math[f](a);
+  };
+  const need = (cond) => { if (!cond) throw 'DATA ERROR'; };
+  const fact = (n) => { need(n >= 0 && Number.isInteger(n) && n <= 69); let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+  const hms = (h) => { const s = Math.sign(h); h = Math.abs(h); let d = Math.floor(h); let m = (h - d) * 60; let mi = Math.floor(m + 1e-9); let sec = (m - mi) * 60; return s * (d + mi / 100 + sec / 10000); };
+  const hr = (x) => { const s = Math.sign(x); x = Math.abs(x); const d = Math.floor(x); const mm = Math.floor((x - d) * 100 + 1e-9); const ss = ((x - d) * 100 - mm) * 100; return s * (d + mm / 60 + ss / 3600); };
+
+  // ---------- functions by name (XEQ "NAME") ----------
+  P.named = function (name) {
+    const self = this;
+    const N = {
+      '+': () => self.binary((y, x) => y + x), '-': () => self.binary((y, x) => y - x),
+      '*': () => self.binary((y, x) => y * x), '/': () => self.binary((y, x) => { if (x === 0) throw 'DATA ERROR'; return y / x; }),
+      'SQRT': () => self.unary(x => { need(x >= 0); return Math.sqrt(x); }), 'X^2': () => self.unary(x => x * x),
+      '1/X': () => self.unary(x => { need(x !== 0); return 1 / x; }), 'Y^X': () => self.binary((y, x) => { if (y < 0 && !Number.isInteger(x)) throw 'DATA ERROR'; if (y === 0 && x <= 0) throw 'DATA ERROR'; return Math.pow(y, x); }),
+      'LOG': () => self.unary(x => { need(x > 0); return Math.log10(x); }), '10^X': () => self.unary(x => Math.pow(10, x)),
+      'LN': () => self.unary(x => { need(x > 0); return Math.log(x); }), 'E^X': () => self.unary(x => Math.exp(x)),
+      'LN1+X': () => self.unary(x => { need(x > -1); return Math.log1p(x); }), 'E^X-1': () => self.unary(x => Math.expm1(x)),
+      'SIN': () => self.unary(x => self.trig('sin', x)), 'COS': () => self.unary(x => self.trig('cos', x)), 'TAN': () => self.unary(x => self.trig('tan', x)),
+      'ASIN': () => self.unary(x => { need(Math.abs(x) <= 1); return self.fromRad(Math.asin(x)); }),
+      'ACOS': () => self.unary(x => { need(Math.abs(x) <= 1); return self.fromRad(Math.acos(x)); }),
+      'ATAN': () => self.unary(x => self.fromRad(Math.atan(x))),
+      'ABS': () => self.unary(Math.abs), 'INT': () => self.unary(Math.trunc), 'FRC': () => self.unary(x => r10(x - Math.trunc(x))),
+      'FACT': () => self.unary(fact), 'SIGN': () => self.unary(x => x < 0 ? -1 : 1), 'CHS': () => self.unary(x => -x),
+      'MOD': () => self.binary((y, x) => { if (x === 0) return y; const m = y - x * Math.floor(y / x); return m; }),
+      '%': () => { self.finishEntry(); self.l = self.x; self.x = self.result(self.y * self.x / 100); self.lift = true; },
+      '%CH': () => self.binary((y, x) => { need(y !== 0); return (x - y) * 100 / y; }),
+      'D-R': () => self.unary(x => x * Math.PI / 180), 'R-D': () => self.unary(x => x * 180 / Math.PI),
+      'HMS': () => self.unary(hms), 'HR': () => self.unary(hr),
+      'HMS+': () => self.binary((y, x) => hms(hr(y) + hr(x))), 'HMS-': () => self.binary((y, x) => hms(hr(y) - hr(x))),
+      'RND': () => self.unary(x => Number(self.format(x).replace(/[^0-9.\-E]/g, '').replace(/E\s*/, 'e')) || 0),
+      'OCT': () => self.unary(x => { need(Number.isInteger(x) && Math.abs(x) <= 1073741823); return Number((x < 0 ? '-' : '') + Math.abs(x).toString(8)); }),
+      'DEC': () => self.unary(x => { need(Number.isInteger(x) && !/[89]/.test(String(Math.abs(x)))); return (x < 0 ? -1 : 1) * parseInt(String(Math.abs(x)), 8); }),
+      'PI': () => { self.finishEntry(); if (self.lift) self.push(0); self.x = 3.141592654; self.lift = true; },
+      'X<>Y': () => { self.finishEntry(); const t = self.x; self.x = self.y; self.y = t; self.lift = true; },
+      'RDN': () => { self.finishEntry(); const t = self.x; self.drop(); self.t = t; self.lift = true; },
+      'R^': () => { self.finishEntry(); const t = self.t; self.t = self.z; self.z = self.y; self.y = self.x; self.x = t; self.lift = true; },
+      'ENTER^': () => { self.finishEntry(); self.push(self.x); self.lift = false; },
+      'CLX': () => { self.entry = null; self.x = 0; self.lift = false; },
+      'CLST': () => { self.finishEntry(); self.x = self.y = self.z = self.t = 0; self.lift = true; },
+      'LASTX': () => { self.finishEntry(); if (self.lift) self.push(0); self.x = self.l; self.lift = true; },
+      'CLRG': () => { self.regs.fill(0); }, 'CLA': () => { self.alpha = ''; }, 'CLD': () => {},
+      'DEG': () => { self.angle = 'DEG'; }, 'RAD': () => { self.angle = 'RAD'; }, 'GRAD': () => { self.angle = 'GRAD'; },
+      'P-R': () => { self.finishEntry(); const r = self.x, a = self.toRad(self.y); self.l = r; self.x = self.result(r * Math.cos(a)); self.y = self.result(r * Math.sin(a)); self.lift = true; },
+      'R-P': () => { self.finishEntry(); const x = self.x, y = self.y; self.l = x; self.x = self.result(Math.hypot(x, y)); self.y = self.result(self.fromRad(Math.atan2(y, x))); self.lift = true; },
+      'Σ+': () => self.sigma(1), 'Σ-': () => self.sigma(-1),
+      'CLΣ': () => { for (let i = 0; i < 6; i++) self.regs[self.sreg + i] = 0; },
+      'MEAN': () => { self.finishEntry(); const R = self.regs, s = self.sreg, n = R[s + 5]; need(n !== 0); self.push(0); self.x = self.result(R[s] / n); self.y = self.result(R[s + 2] / n); self.lift = true; },
+      'SDEV': () => {
+        self.finishEntry(); const R = self.regs, s = self.sreg, n = R[s + 5]; need(n > 1);
+        const vx = (R[s + 1] - R[s] * R[s] / n) / (n - 1), vy = (R[s + 3] - R[s + 2] * R[s + 2] / n) / (n - 1);
+        need(vx >= 0 && vy >= 0); self.push(0); self.x = self.result(Math.sqrt(vx)); self.y = self.result(Math.sqrt(vy)); self.lift = true;
+      },
+      'BEEP': () => self.beep([[0.25, 1150], [0.25, 900], [0.25, 1150], [0.25, 700]]),
+      'AVIEW': () => { self.msg = self.alpha.slice(-12) || ' '; },
+      'ALENG': () => { self.finishEntry(); if (self.lift) self.push(0); self.x = self.alpha.length; self.lift = true; },
+      'AON': () => { self.alphaMode = true; self.alphaEntry = false; }, 'AOFF': () => { self.alphaMode = false; },
+      'TIME': () => { const d = new Date(); self.finishEntry(); if (self.lift) self.push(0); self.x = r10(d.getHours() + d.getMinutes() / 100 + d.getSeconds() / 10000 + Math.floor(d.getMilliseconds() / 10) / 1000000); self.lift = true; },
+      'DATE': () => { const d = new Date(); self.finishEntry(); if (self.lift) self.push(0); self.x = r10((d.getMonth() + 1) + d.getDate() / 100 + d.getFullYear() / 1000000); self.lift = true; },
+      'X=Y?': () => self.test(() => self.x === self.y), 'X≠Y?': () => self.test(() => self.x !== self.y), 'X<Y?': () => self.test(() => self.x < self.y),
+      'X<=Y?': () => self.test(() => self.x <= self.y), 'X>Y?': () => self.test(() => self.x > self.y), 'X=0?': () => self.test(() => self.x === 0),
+      'X≠0?': () => self.test(() => self.x !== 0), 'X<0?': () => self.test(() => self.x < 0), 'X<=0?': () => self.test(() => self.x <= 0), 'X>0?': () => self.test(() => self.x > 0),
+      'OFF': () => { self.power = false; }
+    };
+    return N[name];
+  };
+  P.test = function (pred) { this.finishEntry(); const ok = typeof pred === 'function' ? pred() : pred; this.msg = ok ? 'YES' : 'NO'; this.lift = true; };
+  P.sigma = function (sgn) {
+    this.finishEntry();
+    const R = this.regs, s = this.sreg, x = this.x, y = this.y;
+    R[s] = r10(R[s] + sgn * x); R[s + 1] = r10(R[s + 1] + sgn * x * x); R[s + 2] = r10(R[s + 2] + sgn * y);
+    R[s + 3] = r10(R[s + 3] + sgn * y * y); R[s + 4] = r10(R[s + 4] + sgn * x * y); R[s + 5] = R[s + 5] + sgn;
+    this.l = x; this.x = R[s + 5]; this.lift = false;
+  };
+  P.beep = function (notes) {
+    let t = 0;
+    for (const [dur, f] of notes) { this.emit('note', { at: t, dur, f }); t += dur; }
+  };
+
+  // ---------- display formatting ----------
+  // returns a string where '.' and ',' follow the digit they attach to
+  P.format = function (v) {
+    const mode = this.disp, n = this.digits;
+    const radix = this.flags[28] ? '.' : ',', group = this.flags[28] ? ',' : '.';
+    const groupOn = this.flags[29];
+    const sign = v < 0 ? '-' : ' ';
+    const a = Math.abs(v);
+    const sci = (eng) => {
+      let e = a === 0 ? 0 : Math.floor(Math.log10(a));
+      let digs = Math.min(n, 7);
+      let m = a / Math.pow(10, e);
+      let mr = Number(m.toFixed(digs));
+      if (mr >= 10) { e += 1; m = a / Math.pow(10, e); mr = Number(m.toFixed(digs)); }
+      let shift = 0;
+      if (eng) { shift = ((e % 3) + 3) % 3; e -= shift; }
+      let mant = (mr * Math.pow(10, shift)).toFixed(Math.max(0, digs - shift));
+      mant = mant.replace('.', radix);
+      const es = (e < 0 ? '-' : ' ') + String(Math.abs(e)).padStart(2, '0');
+      const cells = (sign + mant).replace(/[.,]/g, '').length;
+      const pad = Math.max(1, 12 - cells - 3);
+      return sign + mant + ' '.repeat(pad) + es;
+    };
+    if (mode === 'SCI') return sci(false);
+    if (mode === 'ENG') return sci(true);
+    // FIX
+    if (a !== 0 && (a >= 1e10)) return sci(false);
+    const e = a === 0 ? 0 : Math.floor(Math.log10(a));
+    const intDigits = Math.max(e + 1, 1);
+    const dec = Math.max(0, Math.min(n, 10 - intDigits));
+    let s = a.toFixed(dec);
+    if (a !== 0 && Number(s) === 0) return sci(false);
+    if (s.replace('.', '').replace(/^0+/, '').length > 10 && Number(s) >= 1e10) return sci(false);
+    let [ip, fp] = s.split('.');
+    if (groupOn) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+    return sign + ip + radix + (fp || '');
+  };
+
+  P.entryText = function () {
+    const e = this.entry;
+    let m = (e.neg ? '-' : ' ') + (e.mant || '');
+    if (e.exp === null) return m + '_';
+    const ex = (e.eneg ? '-' : ' ') + (e.exp + '__').slice(0, 2);
+    const cells = m.replace(/[.,]/g, '').length;
+    return m + ' '.repeat(Math.max(1, 12 - cells - 3)) + ex;
+  };
+
+  P.promptText = function () {
+    const p = this.prompt;
+    if (p.kind === 'xeq') return 'XEQ ' + (p.alpha !== undefined ? p.alpha + '_' : '__');
+    let s = p.name + ' ' + (p.ind ? 'IND ' : '') + (p.dot ? '.' : '');
+    if (p.dot) return s + '_';
+    const want = p.digits;
+    return s + (p.buf + '__').slice(0, want).replace(/_/g, '_');
+  };
+
+  P.screen = function () {
+    if (!this.power) return null;
+    if (this.msg !== null) return this.msg;
+    if (this.prompt) return this.promptText();
+    if (this.alphaMode) {
+      const a = this.alpha;
+      if (this.alphaEntry) return (a + '_').slice(-12);
+      return a.slice(0, 12);
+    }
+    if (this.entry) return this.entryText();
+    return this.format(this.x);
+  };
+
+  P.lcdSnapshot = function () {
+    const txt = this.screen();
+    const chars = [], punct = [];
+    if (txt !== null) {
+      for (const ch of txt) {
+        if ((ch === '.' || ch === ',' || ch === ':') && chars.length && punct[punct.length - 1] === 0 && !this.alphaMode && !this.prompt) {
+          punct[punct.length - 1] = ch === '.' ? 1 : ch === ',' ? 3 : 2; continue;
+        }
+        chars.push(this.code(ch)); punct.push(0);
+      }
+    }
+    // right-pad (or trim) to 12 cells
+    while (chars.length < 12) { chars.push(0x20); punct.push(0); }
+    chars.length = 12; punct.length = 12;
+    const f = this.flags;
+    const ann = [0, this.user ? 1 : 0, this.angle === 'GRAD' ? 1 : 0, this.angle !== 'DEG' ? 1 : 0, this.shift ? 1 : 0,
+      f[0] ? 1 : 0, f[1] ? 1 : 0, f[2] ? 1 : 0, f[3] ? 1 : 0, f[4] ? 1 : 0, 0, this.alphaMode ? 1 : 0];
+    return { on: txt !== null, chars, punct, ann };
+  };
+  P.code = function (ch) {
+    const T = this.CH.TXT;
+    const special = { '_': 0x1f, 'Σ': 0x4e, '≠': 0x4d, '∠': 0x4f, 'μ': 0x4c, '^': 0x1e };
+    if (special[ch] !== undefined) return special[ch];
+    const u = ch >= 'a' && ch <= 'e' ? ch : ch.toUpperCase();
+    let i = T.indexOf(u);
+    if (i < 0 || i >= 0x40) { const j = T.slice(0, 0x40).indexOf(u); i = j >= 0 ? j : (u >= 'a' && u <= 'e' ? T.indexOf(u) : 0x20); }
+    return i < 0 ? 0x20 : i;
+  };
+
+  // ---------- keyboard ----------
+  P.key = function (code) {
+    try { this.key_(code); }
+    catch (e) {
+      if (typeof e === 'string') { this.msg = e; this.prompt = null; this.shift = false; }
+      else throw e;
+    }
+  };
+  P.key_ = function (code) {
+    if (code === CODES.ON) { this.power = !this.power; this.msg = null; this.shift = false; return; }
+    if (!this.power) return;
+    if (this.msg !== null) {
+      // any key clears a message; backarrow only clears
+      const wasErr = /ERROR|RANGE|NONEXISTENT|NEEDS ROM/.test(this.msg);
+      this.msg = null;
+      if (code === CODES.BACK) return;
+      if (!wasErr && this.alphaMode && code !== CODES.ALPHA) {}
+    }
+    if (code === CODES.SHIFT) { this.shift = !this.shift; return; }
+    const shift = this.shift; this.shift = false;
+    if (code === CODES.USER) { this.user = !this.user; return; }
+    if (code === CODES.PRGM) { this.needRom('Programs'); return; }
+    if (this.prompt) return this.promptKey(code, shift);
+    if (code === CODES.ALPHA) { this.finishEntry(); this.alphaMode = !this.alphaMode; this.alphaEntry = false; return; }
+    if (this.alphaMode) return this.alphaKey(code, shift);
+    if (shift) return this.shiftedKey(code);
+    // digit entry
+    if (DIGIT_OF[code] !== undefined || code === CODES.DOT || code === CODES.EEX) return this.digitKey(code);
+    if (code === CODES.CHS) {
+      if (this.entry) { if (this.entry.exp !== null) this.entry.eneg = !this.entry.eneg; else this.entry.neg = !this.entry.neg; return; }
+      return this.named('CHS')();
+    }
+    if (code === CODES.BACK) {
+      if (this.entry) {
+        const e = this.entry;
+        if (e.exp !== null) { if (e.exp.length) e.exp = e.exp.slice(0, -1); else e.exp = null; }
+        else if (e.mant.length) e.mant = e.mant.slice(0, -1);
+        else { this.entry = null; this.x = 0; this.lift = false; }
+        if (this.entry && this.entry.mant === '' && this.entry.exp === null) { this.entry = null; this.x = 0; this.lift = false; }
+        return;
+      }
+      return this.named('CLX')();
+    }
+    const map = {
+      [CODES.SPLUS]: 'Σ+', [CODES.INV]: '1/X', [CODES.SQRT]: 'SQRT', [CODES.LOG]: 'LOG', [CODES.LN]: 'LN',
+      [CODES.XY]: 'X<>Y', [CODES.RDN]: 'RDN', [CODES.SIN]: 'SIN', [CODES.COS]: 'COS', [CODES.TAN]: 'TAN',
+      [CODES.ENTER]: 'ENTER^', [CODES.MINUS]: '-', [CODES.PLUS]: '+', [CODES.TIMES]: '*', [CODES.DIV]: '/'
+    };
+    if (map[code]) return this.named(map[code])();
+    if (code === CODES.XEQ) { this.finishEntry(); this.prompt = { kind: 'xeq' }; return; }
+    if (code === CODES.STO) { this.finishEntry(); this.prompt = { kind: 'reg', name: 'STO', digits: 2, buf: '', op: null }; return; }
+    if (code === CODES.RCL) { this.finishEntry(); this.prompt = { kind: 'reg', name: 'RCL', digits: 2, buf: '' }; return; }
+    if (code === CODES.SST || code === CODES.RS) { this.finishEntry(); return; }   // no program to step or run
+  };
+  P.shiftedKey = function (code) {
+    const map = {
+      [CODES.SPLUS]: 'Σ-', [CODES.INV]: 'Y^X', [CODES.SQRT]: 'X^2', [CODES.LOG]: '10^X', [CODES.LN]: 'E^X',
+      [CODES.XY]: 'CLΣ', [CODES.RDN]: '%', [CODES.SIN]: 'ASIN', [CODES.COS]: 'ACOS', [CODES.TAN]: 'ATAN',
+      [CODES.MINUS]: 'X=Y?', [CODES.PLUS]: 'X<=Y?', [CODES.TIMES]: 'X>Y?', [CODES.DIV]: 'X=0?',
+      [CODES.D4]: 'BEEP', [CODES.D5]: 'P-R', [CODES.D6]: 'R-P', [CODES.D0]: 'PI', [CODES.DOT]: 'LASTX'
+    };
+    if (map[code]) return this.named(map[code])();
+    if (code === CODES.BACK) { if (this.alphaMode) this.alpha = ''; return this.named('CLX')(); }
+    const pr = { [CODES.D7]: 'SF', [CODES.D8]: 'CF', [CODES.D9]: 'FS?', [CODES.D1]: 'FIX', [CODES.D2]: 'SCI', [CODES.D3]: 'ENG' };
+    if (pr[code]) { this.finishEntry(); const nm = pr[code]; this.prompt = { kind: 'reg', name: nm, digits: /FIX|SCI|ENG/.test(nm) ? 1 : 2, buf: '' }; return; }
+    if (code === CODES.RS) { this.finishEntry(); this.prompt = { kind: 'reg', name: 'VIEW', digits: 2, buf: '' }; return; }
+    if (code === CODES.XEQ) return this.needRom('ASN (key assignments)');
+    if (code === CODES.STO || code === CODES.RCL || code === CODES.SST || code === CODES.CHS || code === CODES.EEX) return this.needRom('Programs');
+    if (code === CODES.ENTER) return this.needRom('CATALOG');
+  };
+  P.needRom = function (what) {
+    this.finishEntry();
+    this.msg = 'NEEDS ROM';
+    this.emit('needRom', what);
+  };
+  P.digitKey = function (code) {
+    if (!this.entry) {
+      if (this.lift) this.push(0);
+      this.entry = { mant: '', exp: null, neg: false, eneg: false };
+      this.lift = true;
+    }
+    const e = this.entry;
+    if (code === CODES.EEX) { if (e.exp === null) { if (e.mant === '') e.mant = '1'; e.exp = ''; } return; }
+    if (e.exp !== null) { if (DIGIT_OF[code] !== undefined) e.exp = (e.exp + DIGIT_OF[code]).slice(-2); return; }
+    if (code === CODES.DOT) { if (!e.mant.includes('.')) e.mant += e.mant === '' ? '0.' : '.'; return; }
+    if (e.mant.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').length >= 10) return;
+    if (e.mant === '0') e.mant = '';
+    e.mant += DIGIT_OF[code];
+  };
+  P.alphaKey = function (code, shift) {
+    if (code === CODES.BACK) {
+      if (shift) { this.alpha = ''; this.alphaEntry = false; return; }
+      if (this.alphaEntry && this.alpha.length) this.alpha = this.alpha.slice(0, -1); else this.alpha = '';
+      return;
+    }
+    if (code === CODES.XEQ && shift) { this.alphaEntry = true; return; }   // APPEND
+    const ch = shift ? ALPHA_SHIFT[code] : ALPHA_KEY[code];
+    if (ch === undefined) return;
+    if (!this.alphaEntry) { this.alpha = ''; this.alphaEntry = true; }
+    if (this.alpha.length < 24) this.alpha += ch;
+  };
+  P.promptKey = function (code, shift) {
+    const p = this.prompt;
+    if (code === CODES.BACK) {
+      if (p.kind === 'xeq' && p.alpha !== undefined && p.alpha.length) { p.alpha = p.alpha.slice(0, -1); return; }
+      if (p.buf) { p.buf = p.buf.slice(0, -1); return; }
+      if (p.dot) { p.dot = false; return; }
+      this.prompt = null; return;
+    }
+    if (p.kind === 'xeq') {
+      if (code === CODES.ALPHA) {
+        if (p.alpha === undefined) { p.alpha = ''; return; }
+        const name = p.alpha.toUpperCase().replace(/^ENTER$/, 'ENTER^');
+        this.prompt = null;
+        const fn = this.named(name);
+        if (!fn) { if (['PSE', 'STOP', 'RTN', 'END', 'PROMPT', 'SIZE', 'CLP', 'GTO', 'LBL'].includes(name)) throw 'NEEDS ROM'; throw 'NONEXISTENT'; }
+        fn(); return;
+      }
+      if (p.alpha !== undefined) {
+        const ch = shift ? ALPHA_SHIFT[code] : ALPHA_KEY[code];
+        if (ch !== undefined && p.alpha.length < 7) p.alpha += ch;
+        return;
+      }
+      return;   // numeric labels need programs
+    }
+    // register / digit prompts
+    if (p.name === 'STO' && !p.buf && !p.dot && !p.op) {
+      const ops = { [CODES.PLUS]: 'ST+', [CODES.MINUS]: 'ST-', [CODES.TIMES]: 'ST*', [CODES.DIV]: 'ST/' };
+      if (ops[code]) { p.op = ops[code]; p.name = ops[code]; return; }
+    }
+    if (code === CODES.SHIFT || shift) { if (!p.buf && !p.dot && !/FIX|SCI|ENG/.test(p.name)) p.ind = !p.ind; if (code === CODES.SHIFT) return; }
+    if (code === CODES.DOT && !p.buf && /STO|RCL|ST|VIEW/.test(p.name)) { p.dot = true; return; }
+    if (p.dot) { const L = STACK_LETTER[code]; if (L) { this.prompt = null; return this.doPrompt(p, L); } return; }
+    if (!p.buf && TOPROW[code] && p.digits === 2) { this.prompt = null; return this.doPrompt(p, TOPROW[code]); }
+    if (DIGIT_OF[code] !== undefined) {
+      p.buf += DIGIT_OF[code];
+      if (p.buf.length >= p.digits) { this.prompt = null; return this.doPrompt(p, parseInt(p.buf, 10)); }
+    }
+  };
+  P.regIndex = function (arg, ind) {
+    let r = arg;
+    if (typeof arg === 'string') return arg;
+    if (ind) { const v = this.regs[arg]; need(v !== undefined); r = Math.trunc(Math.abs(v)); }
+    if (r < 0 || r > 99) throw 'NONEXISTENT';
+    return r;
+  };
+  P.getReg = function (r) { return typeof r === 'string' ? { X: this.x, Y: this.y, Z: this.z, T: this.t, L: this.l }[r] : this.regs[r]; };
+  P.setReg = function (r, v) { if (typeof r === 'string') { const k = r.toLowerCase(); this[k] = v; } else this.regs[r] = v; };
+  P.doPrompt = function (p, arg) {
+    const nm = p.name;
+    if (/^(FIX|SCI|ENG)$/.test(nm)) { this.disp = nm; this.digits = arg; return; }
+    if (nm === 'SF' || nm === 'CF') { const f = this.regIndex(arg, p.ind); if (f > 55) throw 'NONEXISTENT'; this.flags[f] = nm === 'SF'; return; }
+    if (nm === 'FS?') { const f = this.regIndex(arg, p.ind); return this.test(!!this.flags[f]); }
+    const r = this.regIndex(arg, p.ind);
+    if (nm === 'RCL') { if (this.lift) this.push(0); this.x = this.getReg(r); this.lift = true; return; }
+    if (nm === 'VIEW') { this.msg = this.format(this.getReg(r)); return; }
+    if (nm === 'STO') { this.setReg(r, this.x); this.lift = true; return; }
+    const cur = this.getReg(r), x = this.x;
+    let v;
+    if (nm === 'ST+') v = cur + x; else if (nm === 'ST-') v = cur - x; else if (nm === 'ST*') v = cur * x;
+    else { if (x === 0) throw 'DATA ERROR'; v = cur / x; }
+    this.setReg(r, this.result(v)); this.lift = true;
+  };
+
+  // ---------- state ----------
+  // snapshot without disturbing number entry in progress
+  P.saveState = function () {
+    return {
+      kind: 'basic', x: this.entry ? r10(this.entryValue()) : this.x, y: this.y, z: this.z, t: this.t, l: this.l, regs: this.regs.slice(), flags: this.flags.slice(),
+      disp: this.disp, digits: this.digits, angle: this.angle, alpha: this.alpha, user: this.user, sreg: this.sreg, lift: this.lift
+    };
+  };
+  P.loadState = function (s) {
+    if (!s || s.kind !== 'basic') return false;
+    for (const k of ['x', 'y', 'z', 't', 'l', 'disp', 'digits', 'angle', 'alpha', 'user', 'sreg', 'lift']) if (k in s) this[k] = s[k];
+    if (s.regs) this.regs = s.regs.slice(0, 100).concat(new Array(Math.max(0, 100 - s.regs.length)).fill(0));
+    if (s.flags) this.flags = s.flags.slice();
+    return true;
+  };
+  P.stackRegs = function () {
+    const f = (v) => { if (v === 0) return '0'; const a = Math.abs(v); let s = (a >= 1e10 || a < 1e-4) ? v.toExponential(9).replace(/\.?0+e/, 'E').replace('E+', 'E') : String(r10(v)); return s; };
+    return { T: f(this.t), Z: f(this.z), Y: f(this.y), X: f(this.entry ? this.entryValue() : this.x), L: f(this.l), alpha: this.alpha };
+  };
+
+  Basic41.CODES = CODES;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Basic41;
+  else root.Basic41 = Basic41;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script id="worker-src" type="text/plain">
+/* Runs the HP-41 in a Web Worker so it keeps real time even when the
+   window is in the background or covered by other applications. */
+(function () {
+  'use strict';
+  const HP41 = self.HP41, PR = self.HP41PROG, CH = self.HP41CHARS, Basic41 = self.Basic41;
+  let basic = null;        // built-in engine used until a system ROM is loaded
+  let calc = null;
+  let speed = 1;                 // multiple of real speed, 0 = maximum
+  let settings = {};
+  let last = 0, budget = 0, tickAcc = 0;
+  let lastLcd = '', lastRegs = '', lastRegsTime = 0;
+  let saveDirty = false, lastSave = 0;
+  const queue = []; let qPressed = false, qPressCycle = 0, qReleaseCycle = 0;
+  let mouseDown = false;
+  let pendingSync = false;
+  let importing = false;   // set the clock once the ROM has finished starting up
+  let timer = null;
+
+  function post(m) { self.postMessage(m); }
+
+  function bootBasic(msg, errors) {
+    calc = null; if (timer) { clearTimeout(timer); timer = null; }
+    basic = new Basic41(CH);
+    if (msg.basicState) { try { basic.loadState(msg.basicState); } catch (e) {} }
+    basic.on('needRom', (what) => post({ type: 'needRom', what }));
+    basic.on('note', (n) => post({ type: 'note', note: n }));
+    lastLcd = ''; lastRegs = '';
+    post({ type: 'ready', ok: true, basic: true, errors: errors || [], model: 'Basic mode', modules: [] });
+    publishBasic(true);
+  }
+  function publishBasic(force) {
+    const s = basic.lcdSnapshot();
+    const key = (s.on ? 1 : 0) + s.chars.join(',') + '|' + s.punct.join('') + '|' + s.ann.join('');
+    if (force || key !== lastLcd) { lastLcd = key; post({ type: 'lcd', lcd: s }); }
+    const regs = basic.stackRegs(); const k = JSON.stringify(regs);
+    if (force || k !== lastRegs) { lastRegs = k; post({ type: 'regs', regs }); }
+    post({ type: 'state', state: basic.saveState() });
+  }
+
+  function boot(msg) {
+    basic = null;
+    if (!msg.roms || !msg.roms.length) { bootBasic(msg, []); return; }
+    calc = new HP41();
+    calc.clearRoms();
+    const errors = [];
+    // system images first, then plug-ins
+    const imgs = [];
+    for (const r of msg.roms || []) {
+      try { imgs.push(HP41.parseImage(r.name, new Uint8Array(r.bytes))); } catch (e) { errors.push(e.message); }
+    }
+    imgs.sort((a, b) => Math.min(...a.pages.map(p => p.page)) - Math.min(...b.pages.map(p => p.page)));
+    for (const img of imgs) {
+      try { calc.loadImage(img, settings.extraXmem); } catch (e) { errors.push(e.message); }
+    }
+    calc.extraXmem = settings.extraXmem;
+    calc.configRam(settings.extraXmem);
+    if (!calc.hasOs()) {
+      bootBasic(msg, errors.concat(['The system ROM (NUT0, NUT1 and NUT2) is missing, so the calculator is in Basic mode.']));
+      return;
+    }
+    let restored = false;
+    if (msg.state) { try { restored = calc.loadState(msg.state); } catch (e) { restored = false; } }
+    if (!restored) calc.coldReset();
+    calc.on('tone', f => post({ type: 'tone', f }));
+    pendingSync = !!settings.syncClock;
+    lastLcd = ''; lastRegs = '';
+    post({
+      type: 'ready', ok: true, restored, errors,
+      model: calc.hasTimer ? (calc.rom[0][3] ? 'HP-41CX' : 'HP-41CV + Time') : (calc.mem >= 4 ? 'HP-41CV' : 'HP-41C'),
+      modules: calc.modules.map(m => ({ title: m.title, pages: m.pages, port: m.port }))
+    });
+    last = performance.now(); budget = 0;
+    if (!timer) loop();
+  }
+
+  function publish(force) {
+    const s = calc.lcdSnapshot();
+    const key = (s.on ? 1 : 0) + s.chars.join(',') + '|' + s.punct.join('') + '|' + s.ann.join('');
+    if (force || key !== lastLcd) { lastLcd = key; post({ type: 'lcd', lcd: s }); }
+    const now = performance.now();
+    if (force || (calc.ramDirty && now - lastRegsTime > 60)) {
+      calc.ramDirty = false; lastRegsTime = now; saveDirty = true;
+      const names = ['T', 'Z', 'Y', 'X', 'L'];
+      const regs = {};
+      names.forEach((n, i) => { regs[n] = HP41.formatNum(HP41.decodeReg(calc.reg(i))); });
+      regs.alpha = HP41.alphaRegister([calc.reg(5), calc.reg(6), calc.reg(7), calc.reg(8)]);
+      const k = JSON.stringify(regs);
+      if (force || k !== lastRegs) { lastRegs = k; post({ type: 'regs', regs }); }
+    }
+    if (saveDirty && now - lastSave > 1000) { saveDirty = false; lastSave = now; post({ type: 'state', state: calc.saveState() }); }
+  }
+
+  function serviceQueue() {
+    if (qPressed) {
+      if (calc.cycle - qPressCycle >= 40) { calc.release(); if (!calc.releasePending) { qPressed = false; qReleaseCycle = calc.cycle; } }
+      return;
+    }
+    if (!queue.length || mouseDown) return;
+    // typed keys may interrupt a running program; keys from an import always wait
+    // until the ROM has finished the previous key (packing memory can take a while)
+    const strict = queue[0] & 0x100;
+    const idle = calc.kbState === 0 && (!calc.awake || (!strict && calc.cycle - qReleaseCycle > 4000) || calc.cycle - qReleaseCycle > 3000000);
+    if (!idle) return;
+    const code = queue.shift() & 0xff;
+    if (calc.press(code)) { qPressed = true; qPressCycle = calc.cycle; }
+  }
+
+  function loop() {
+    timer = null;
+    if (!calc) return;
+    const now = performance.now();
+    const dt = now - last; last = now;
+    // real-time clock (hundredths of a second)
+    tickAcc += dt / 10;
+    const ticks = Math.floor(tickAcc); tickAcc -= ticks;
+    if (ticks) calc.timerTick(ticks);
+
+    const fastInput = queue.length > 0 || qPressed;
+    const deadline = now + 12;
+    if (fastInput || speed === 0) {
+      // run flat out (typing/pasting, or "maximum" speed)
+      do {
+        serviceQueue();
+        calc.run(qPressed ? 40 : 400);
+        if (!calc.awake && !queue.length && !qPressed) break;
+      } while (performance.now() < deadline);
+      budget = 0;
+    } else if (calc.awake) {
+      budget += Math.min(dt, 250) * (HP41.CYCLES_PER_SEC / 1000) * speed;
+      let n = Math.floor(budget);
+      while (n > 0 && calc.awake) {
+        const ran = calc.run(Math.min(n, 2000));
+        n -= ran; budget -= ran;
+        if (performance.now() > deadline) { budget = Math.min(budget, 2000); break; }
+      }
+      if (!calc.awake) budget = 0;
+    }
+    if (pendingSync && !calc.awake) { pendingSync = false; calc.setClockToHost(); }
+    if (importing && !queue.length && !qPressed && !calc.awake) { importing = false; post({ type: 'importDone' }); }
+    publish(false);
+    timer = setTimeout(loop, calc.awake || queue.length ? 4 : 16);
+  }
+
+  // PRGM while a plug-in module's program is stopped part-way: a real HP-41 opens that
+  // (unchangeable) module program. To let you program straight away, first do GTO . . so
+  // PRGM opens your own memory. Setting "PRGM opens your own memory" (on by default).
+  let skipUp = false;
+  function pointerInModule() {
+    const b = calc.reg(0x0c);                       // status register b: FOCAL program pointer
+    const ptr = (b[3] << 12) | (b[2] << 8) | (b[1] << 4) | b[0];
+    return ptr >= 0x7000;                           // RAM pointers are byte(0-6):register; ports start at page 7
+  }
+  function prgmHome() {
+    if (settings.prgmHome === false || calc.awake || queue.length || qPressed || mouseDown) return false;
+    const s = calc.lcdSnapshot();
+    if (!s.on || s.ann[10] || !pointerInModule()) return false;   // already in PRGM, or pointer in RAM
+    for (const c of [0x12, 0x82, 0x77, 0x77, 0xc5]) queue.push(c);   // gold, GTO, . , . , PRGM
+    post({ type: 'hint', text: 'PRGM: a module program was stopped, so GTO . . moved you to your own program memory.' });
+    return true;
+  }
+  function kick() { if (calc && !timer) loop(); else if (calc && timer && !calc.awake) { clearTimeout(timer); loop(); } }
+
+  function basicMessage(m) {
+    switch (m.cmd) {
+      case 'key': if (m.down) basic.key(m.code); break;
+      case 'tap': for (const c of m.codes) basic.key(c & 0xff); break;
+      case 'reset': basic.reset(); break;
+      case 'save': post({ type: 'state', state: basic.saveState(), reply: m.id }); return;
+      case 'programs': post({ type: 'programs', list: [], basic: true, reply: m.id }); return;
+      case 'import': post({ type: 'progError', msg: 'Programs need the HP-41CX ROM. Click "Load ROM" on the toolbar to add it.' }); return;
+      case 'loadMemory':
+        if (m.state && m.state.kind === 'basic') { basic.loadState(m.state); post({ type: 'memoryLoaded' }); }
+        else post({ type: 'progError', msg: 'This backup was made with the HP-41CX ROM loaded. Load the ROM first, then restore it.' });
+        break;
+      case 'stop': basic = null; return;
+      default: break;
+    }
+    if (basic) publishBasic(m.cmd === 'refresh');
+  }
+
+  self.onmessage = (e) => {
+    const m = e.data;
+    if (basic && m.cmd !== 'init') { basicMessage(m); return; }
+    switch (m.cmd) {
+      case 'init':
+        settings = m.settings || {};
+        speed = settings.speed === undefined ? 1 : settings.speed;
+        boot(m);
+        break;
+      case 'key':
+        if (!calc) return;
+        if (m.down && m.code === 0xc5 && prgmHome()) { skipUp = true; kick(); break; }
+        if (!m.down && skipUp) { skipUp = false; break; }
+        if (m.down) { mouseDown = true; calc.press(m.code); } else { mouseDown = false; calc.release(); }
+        kick();
+        break;
+      case 'tap':
+        if (!calc) return;
+        for (const c of m.codes) { if (c === 0xc5 && !queue.length && !qPressed && prgmHome()) continue; queue.push(c); }
+        kick();
+        break;
+      case 'settings':
+        settings = Object.assign(settings, m.settings);
+        if ('speed' in m.settings) speed = m.settings.speed;
+        if (calc && 'syncClock' in m.settings && m.settings.syncClock) pendingSync = true;
+        break;
+      case 'syncClock':
+        if (calc) { pendingSync = true; kick(); }
+        break;
+      case 'reset':
+        if (!calc) return;
+        calc.coldReset(); calc.release(true); queue.length = 0; qPressed = false;
+        pendingSync = !!settings.syncClock;
+        publish(true); post({ type: 'state', state: calc.saveState() });
+        kick();
+        break;
+      case 'save':
+        if (calc) post({ type: 'state', state: calc.saveState(), reply: m.id });
+        else post({ type: 'state', state: null, reply: m.id });
+        break;
+      case 'programs': {
+        if (!calc) return;
+        let list = [];
+        try {
+          list = PR.programs(calc, CH).map(p => ({ name: p.name, lines: p.lines.length, listing: PR.listing(p), raw: p.raw || [] }));
+        } catch (e) { post({ type: 'progError', msg: 'Could not read program memory: ' + e.message }); }
+        post({ type: 'programs', list, reply: m.id });
+        break;
+      }
+      case 'import': {
+        if (!calc) return;
+        try {
+          const text = m.raw ? PR.rawToListing(new Uint8Array(m.raw), calc, CH) : m.text;
+          const names = Object.keys(PR.xromTable(calc, CH).byName);
+          const r = PR.listingToKeys(text, names, PR.memoryLabels(calc, CH));
+          const pre = [];
+          const ann = calc.ann;
+          if (!calc.lcdEnable) pre.push(0x18);           // switch on
+          pre.push(0xc3);                                  // clear any message / pending entry
+          if (ann & 1) pre.push(0xc4);                     // leave ALPHA
+          if (ann & 2) pre.push(0xc5);                     // leave PRGM
+          for (const c of pre.concat(r.keys)) queue.push(c | 0x100);
+          importing = true;
+          post({ type: 'importStarted', lines: r.lines, programs: r.programs, name: m.name });
+          kick();
+        } catch (e) { post({ type: 'progError', msg: e.message }); }
+        break;
+      }
+      case 'loadMemory':
+        if (!calc) return;
+        try {
+          if (!calc.loadState(m.state)) throw new Error('not an HP-41 memory file');
+          queue.length = 0; qPressed = false; calc.release(true);
+          calc.ramDirty = true; publish(true);
+          post({ type: 'state', state: calc.saveState() });
+          post({ type: 'memoryLoaded' });
+          kick();
+        } catch (e) { post({ type: 'progError', msg: e.message }); }
+        break;
+      case 'refresh':
+        if (calc) { calc.ramDirty = true; publish(true); }
+        break;
+      case 'stop':
+        if (timer) clearTimeout(timer); timer = null; calc = null;
+        break;
+    }
+  };
+})();
+
+</script>
+<script>
+/* HP-41CX emulator front end: faceplate, LCD, stack view, ROM loading,
+   keyboard/clipboard, always-on-top window, persistence. */
+{
+  'use strict';
+  const CH = window.HP41CHARS;
+  const appRoot = document.getElementById('app');
+  const $ = (s) => appRoot.querySelector(s) || document.querySelector(s);
+  const $$ = (s) => appRoot.querySelectorAll(s);
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  const K_ROMS = 'hp41.roms', K_STATE = 'hp41.state', K_BSTATE = 'hp41.basicstate', K_SET = 'hp41.settings';
+  const ROM_URL = 'https://raw.githubusercontent.com/brouhaha/nonpareil/main/ncd/41c/41cx.mod';
+  let basicMode = false;
+  let clearMemoryLost = false;   // set when a fresh ROM is installed
+  const stateKey = (st) => (st && st.kind === 'basic') ? K_BSTATE : K_STATE;
+  const settings = Object.assign({ speed: 1, sound: true, syncClock: true, extraXmem: false, stack: false, prgmHome: true }, LS.get(K_SET, {}));
+  const saveSettings = () => LS.set(K_SET, settings);
+
+  // ---------------- key table ----------------
+  // [main label, hw keycode, gold label, alpha letter, class]
+  const TOP = [['ON', 0x18], ['USER', 0xc6], ['PRGM', 0xc5], ['ALPHA', 0xc4]];
+  const UPPER = [
+    [['Σ+', 0x10, 'Σ−', 'A'], ['<i>1</i>/<i>x</i>', 0x30, '<i>y</i><sup>x</sup>', 'B'], ['√<i>x</i>', 0x70, '<i>x</i><sup>2</sup>', 'C'], ['LOG', 0x80, '10<sup>x</sup>', 'D'], ['LN', 0xc0, '<i>e</i><sup>x</sup>', 'E']],
+    [['<i>x</i>≷<i>y</i>', 0x11, 'CLΣ', 'F'], ['R↓', 0x31, '%', 'G'], ['SIN', 0x71, 'SIN<sup>-1</sup>', 'H'], ['COS', 0x81, 'COS<sup>-1</sup>', 'I'], ['TAN', 0xc1, 'TAN<sup>-1</sup>', 'J']],
+    [['', 0x12, '', '', 'shift'], ['XEQ', 0x32, 'ASN', 'K'], ['STO', 0x72, 'LBL', 'L'], ['RCL', 0x82, 'GTO', 'M'], ['SST', 0xc2, 'BST', '']],
+    [['ENTER ⬆', 0x13, 'CATALOG', 'N', 'wide'], ['CHS', 0x73, 'ISG', 'O'], ['EEX', 0x83, 'RTN', 'P'], ['⬅', 0xc3, 'CL<i>X</i>/A', '']]
+  ];
+  const LOWER = [
+    [['−', 0x14, '<i>x</i>=<i>y</i> ?', 'Q', 'op'], ['7', 0x34, 'SF', 'R', 'num'], ['8', 0x74, 'CF', 'S', 'num'], ['9', 0x84, 'FS?', 'T', 'num']],
+    [['+', 0x15, '<i>x</i>≤<i>y</i> ?', 'U', 'op'], ['4', 0x35, 'BEEP', 'V', 'num'], ['5', 0x75, 'P→R', 'W', 'num'], ['6', 0x85, 'R→P', 'X', 'num']],
+    [['×', 0x16, '<i>x</i>&gt;<i>y</i> ?', 'Y', 'op'], ['1', 0x36, 'FIX', 'Z', 'num'], ['2', 0x76, 'SCI', '=', 'num'], ['3', 0x86, 'ENG', '?', 'num']],
+    [['÷', 0x17, '<i>x</i>=0 ?', ':', 'op'], ['0', 0x37, 'π', '␣', 'num'], ['•', 0x77, 'LAST <i>X</i>', ',', 'num'], ['R/S', 0x87, 'VIEW', '', 'num']]
+  ];
+  const K = {};       // name -> code helpers
+  [...TOP, ...UPPER.flat(), ...LOWER.flat()].forEach(k => { K[k[0].replace(/<[^>]+>/g, '')] = k[1]; });
+  const SHIFT = 0x12, ENTER = 0x13, BACK = 0xc3, CHS = 0x73, EEX = 0x83, DOT = 0x77, RS = 0x87;
+  const DIGIT = { 0: 0x37, 1: 0x36, 2: 0x76, 3: 0x86, 4: 0x35, 5: 0x75, 6: 0x85, 7: 0x34, 8: 0x74, 9: 0x84 };
+  const LETTER = {};  // alpha letter -> code
+  [...UPPER.flat(), ...LOWER.flat()].forEach(k => { if (k[3]) LETTER[k[3] === '␣' ? ' ' : k[3]] = k[1]; });
+
+  // ---------------- DOM ----------------
+  const app = appRoot;
+  const fit = $('#fit');
+  const keyEls = new Map();
+
+  function buildKeys() {
+    const top = $('#toprow');
+    TOP.forEach(([label, code], i) => {
+      if (i === 2) { const tab = document.createElement('span'); tab.className = 'tab'; top.appendChild(tab); }
+      const b = document.createElement('button');
+      b.className = 'key tk'; b.textContent = label; b.dataset.code = code; b.setAttribute('aria-label', label);
+      top.appendChild(b); keyEls.set(code, b);
+    });
+    const mk = (parent, k) => {
+      const [label, code, gold, alpha, cls] = k;
+      const wrap = document.createElement('div'); wrap.className = 'kc' + (cls === 'wide' ? ' wide' : '') + (cls === 'num' ? ' n' : '');
+      const g = document.createElement('div'); g.className = 'gold'; g.innerHTML = gold || '&nbsp;';
+      const b = document.createElement('button');
+      b.className = 'key' + (cls ? ' ' + cls : ''); b.dataset.code = code;
+      b.setAttribute('aria-label', (label || 'shift') + (gold ? ', shifted ' + gold.replace(/<[^>]+>/g, '') : ''));
+      const face = document.createElement('span'); face.className = 'face'; face.innerHTML = label;
+      const front = document.createElement('span'); front.className = 'front'; front.textContent = alpha === '␣' ? 'SPACE' : (alpha || '');
+      if (cls !== 'shift') b.append(face, front);
+      wrap.append(g, b); parent.appendChild(wrap); keyEls.set(code, b);
+    };
+    const up = $('#upper'); UPPER.forEach(r => r.forEach(k => mk(up, k)));
+    const lo = $('#lower'); LOWER.forEach(r => r.forEach(k => mk(lo, k)));
+  }
+
+  // ---------------- LCD ----------------
+  const SEGS = {
+    a: [3, 2, 15, 2], b: [16, 3.2, 16, 13.8], c: [16, 16.2, 16, 26.8], d: [3, 28, 15, 28],
+    e: [2, 16.2, 2, 26.8], f: [2, 3.2, 2, 13.8], g: [3.2, 15, 8.4, 15], h: [9.6, 15, 14.8, 15],
+    i: [9, 3.6, 9, 13.6], j: [9, 16.4, 9, 26.4], k: [10.2, 13.4, 14.6, 3.8], l: [7.8, 13.4, 3.4, 3.8],
+    m: [10.2, 16.6, 14.6, 26.2], n: [7.8, 16.6, 3.4, 26.2]
+  };
+  const cells = [];
+  function buildLcd() {
+    const svg = $('#cells');
+    const NS = 'http://www.w3.org/2000/svg';
+    const W = 23.4;
+    svg.setAttribute('viewBox', '0 0 ' + (12 * W + 2) + ' 33');
+    for (let c = 0; c < 12; c++) {
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('transform', 'translate(' + (c * W + 3.5) + ',1.5) skewX(-7)');
+      const cell = { segs: {}, dot: null, comma: null, colon: null };
+      for (const [name, p] of Object.entries(SEGS)) {
+        const l = document.createElementNS(NS, 'line');
+        l.setAttribute('x1', p[0]); l.setAttribute('y1', p[1]); l.setAttribute('x2', p[2]); l.setAttribute('y2', p[3]);
+        l.setAttribute('stroke-width', '2.3'); l.setAttribute('stroke-linecap', 'round'); l.setAttribute('class', 'off');
+        g.appendChild(l); cell.segs[name] = l;
+      }
+      const dot = document.createElementNS(NS, 'circle'); dot.setAttribute('cx', 19.4); dot.setAttribute('cy', 27.6); dot.setAttribute('r', 1.45); dot.setAttribute('class', 'off');
+      const colon = document.createElementNS(NS, 'circle'); colon.setAttribute('cx', 19.9); colon.setAttribute('cy', 10); colon.setAttribute('r', 1.45); colon.setAttribute('class', 'off');
+      const comma = document.createElementNS(NS, 'line'); comma.setAttribute('x1', 19.4); comma.setAttribute('y1', 28.4); comma.setAttribute('x2', 17.6); comma.setAttribute('y2', 31.4);
+      comma.setAttribute('stroke-width', '1.6'); comma.setAttribute('stroke-linecap', 'round'); comma.setAttribute('class', 'off');
+      g.append(dot, colon, comma); Object.assign(cell, { dot, colon, comma, last: -1 });
+      svg.appendChild(g); cells.push(cell);
+    }
+    const names = ['BAT', 'USER', 'G', 'RAD', 'SHIFT', '0', '1', '2', '3', '4', 'PRGM', 'ALPHA'];
+    const ann = $('#ann');
+    names.forEach(n => { const s = document.createElement('span'); s.textContent = n; ann.appendChild(s); });
+  }
+  let lcdState = null;
+  function setCls(el, on) { const v = on ? '' : 'off'; if (el.getAttribute('class') !== v) el.setAttribute('class', v); }
+  function renderLcd(s) {
+    lcdState = s;
+    $('#lcd').classList.toggle('dark', !s.on);
+    for (let i = 0; i < 12; i++) {
+      const c = cells[i], code = s.chars[i] & 0x7f, p = s.punct[i];
+      const key = code * 4 + p;
+      if (key === c.last) continue;
+      c.last = key;
+      const on = CH.SEG[code] || '';
+      for (const n in c.segs) setCls(c.segs[n], on.indexOf(n) >= 0);
+      setCls(c.dot, p !== 0); setCls(c.colon, p === 2); setCls(c.comma, p === 3);
+    }
+    const spans = $('#ann').children;
+    for (let i = 0; i < 12; i++) spans[i].classList.toggle('on', !!s.ann[i]);
+    const tops = { 0xc6: 1, 0xc5: 10, 0xc4: 11 };
+    for (const code in tops) { const el = keyEls.get(+code); if (el) el.dataset.on = s.on && s.ann[tops[code]] ? 'true' : 'false'; }
+    const txt = s.on ? CH.text(s.chars, s.punct).trim() : 'off';
+    $('#lcd').setAttribute('aria-label', txt);
+    // "ROM": a step was keyed while the program pointer is in a plug-in module's program
+    // (for example the Advantage matrix editor stopped part-way). A real HP-41 shows the same.
+    if (txt === 'ROM' && s.ann[10]) {
+      if (!romHintShown) { romHintShown = true; toast('ROM: you are inside a program stored in a plug-in module, which can\'t be changed (a real HP-41 says the same). Press PRGM, then GTO . . (gold key, RCL, . twice), then PRGM to write your own program.', 10000); }
+    } else if (txt !== 'ROM') romHintShown = false;
+  }
+  let romHintShown = false;
+  // ALPHA mode as the display shows it, or as predicted from keys still queued
+  let alphaPred = null, lastTap = 0;
+  const alphaShown = () => !!(lcdState && lcdState.on && lcdState.ann[11]);
+  const alphaMode = () => (alphaPred !== null && performance.now() - lastTap < 1500) ? alphaPred : alphaShown();
+  function noteKeys(codes) {
+    let a = alphaMode();
+    for (const c of codes) if (c === 0xc4) a = !a;
+    alphaPred = a; lastTap = performance.now();
+  }
+
+  // ---------------- sound ----------------
+  let actx = null, osc = null, gain = null;
+  function audio() {
+    if (!settings.sound) return null;
+    try {
+      if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) { actx = null; }
+    return actx;
+  }
+  function note(n) {
+    if (!settings.sound || !audio()) return;
+    const t0 = actx.currentTime + n.at;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = n.f; g.gain.value = 0.06;
+    o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + n.dur);
+  }
+  function tone(f) {
+    const ctx = actx;
+    if (!f) { if (osc) { try { gain.gain.setTargetAtTime(0, ctx.currentTime, 0.004); osc.stop(ctx.currentTime + 0.03); } catch (e) {} osc = null; } return; }
+    if (!settings.sound || !audio()) return;
+    if (osc) { osc.frequency.setValueAtTime(f, actx.currentTime); return; }
+    osc = actx.createOscillator(); gain = actx.createGain();
+    osc.type = 'square'; osc.frequency.value = f; gain.gain.value = 0.06;
+    osc.connect(gain).connect(actx.destination); osc.start();
+  }
+
+  // ---------------- worker ----------------
+  let worker = null, ready = false, latestState = null, regs = null;
+  const saveWaiters = new Map(); let saveId = 0;
+  let workerUrl = null;   // one Blob URL for the engine, reused on every restart (no leak on ROM swaps)
+  function makeWorker() {
+    if (window.HP41_WORKER_URL) return new Worker(window.HP41_WORKER_URL);
+    if (!workerUrl) {
+      const src = ['charset-src', 'nut-src', 'prog-src', 'basic-src', 'worker-src'].map(id => document.getElementById(id).textContent).join('\n');
+      workerUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    }
+    return new Worker(workerUrl);
+  }
+  // memory is saved automatically; if the browser's storage is full, say so once so nothing is lost silently
+  let storageWarned = false;
+  function saveState(st) {
+    if (LS.set(stateKey(st), st)) { storageWarned = false; return; }
+    if (!storageWarned) { storageWarned = true; toast('Browser storage is full: use Programs → Save backup to keep your memory'); }
+  }
+  function startEngine() {
+    const roms = LS.get(K_ROMS, []);
+    if (worker) { worker.terminate(); worker = null; }
+    ready = false;
+    worker = makeWorker();
+    worker.onmessage = onWorker;
+    worker.onerror = (e) => { toast('Engine error: ' + (e.message || 'unknown')); };
+    const payload = roms.map(r => ({ name: r.name, bytes: b64ToBytes(r.b64).buffer }));
+    worker.postMessage({ cmd: 'init', roms: payload, state: LS.get(K_STATE, null), basicState: LS.get(K_BSTATE, null), settings: engineSettings() }, payload.map(p => p.bytes));
+  }
+  const engineSettings = () => ({ speed: settings.speed, syncClock: settings.syncClock, extraXmem: settings.extraXmem, prgmHome: settings.prgmHome });
+  function onWorker(e) {
+    const m = e.data;
+    switch (m.type) {
+      case 'ready':
+        if (!m.ok) { ready = false; showDrop((m.errors || []).join('\n')); return; }
+        ready = true; hideDrop();
+        basicMode = !!m.basic;
+        $('#bLoadRom').hidden = !basicMode;
+        $('#model').textContent = m.model === 'HP-41CX' ? '' : m.model; $('#bar .title').title = m.model + ' · ' + (m.modules || []).map(x => x.title).join(', ');
+        modules = m.modules;
+        if (m.errors && m.errors.length) { if (basicMode) showDrop(m.errors.join('\n')); else toast(m.errors[0]); }
+        // a fresh HP-41CX starts with MEMORY LOST; clear it (the key waits until start-up has finished)
+        if (!basicMode && clearMemoryLost && !m.restored) { clearMemoryLost = false; worker.postMessage({ cmd: 'tap', codes: [0xc3 | 0x100] }); }
+        worker.postMessage({ cmd: 'refresh' });
+        break;
+      case 'lcd': renderLcd(m.lcd); break;
+      case 'regs': regs = m.regs; renderStack(); break;
+      case 'tone': tone(m.f); break;
+      case 'note': note(m.note); break;
+      case 'hint': toast(m.text, 5000); break;
+      case 'needRom': toast(m.what + ' need the HP-41CX ROM: click "Load ROM"'); pulseLoad(); break;
+      case 'programs': renderPrograms(m.list); break;
+      case 'importStarted': toast('Keying in ' + m.lines + ' lines…'); $('#progErr').textContent = ''; break;
+      case 'importDone': toast('Program loaded'); if ($('#progs').classList.contains('open')) send({ cmd: 'programs' }); break;
+      case 'progError': $('#progErr').textContent = m.msg; toast(m.msg); break;
+      case 'memoryLoaded': toast('Memory restored'); break;
+      case 'state':
+        if (m.state) { latestState = m.state; if (!away) saveState(m.state); }
+        if (m.reply && saveWaiters.has(m.reply)) { saveWaiters.get(m.reply)(); saveWaiters.delete(m.reply); }
+        break;
+    }
+  }
+  function requestSave() {
+    return new Promise(res => {
+      if (!worker || !ready) return res();
+      const id = ++saveId; saveWaiters.set(id, res);
+      worker.postMessage({ cmd: 'save', id });
+      setTimeout(() => { if (saveWaiters.has(id)) { saveWaiters.delete(id); res(); } }, 600);
+    });
+  }
+  const send = (m) => { if (worker && ready) worker.postMessage(m); };
+  const tap = (codes) => { audio(); noteKeys(codes); if (window.__HP41_DEBUG) window.__HP41_DEBUG.push(codes.map(c => c.toString(16)).join('+')); send({ cmd: 'tap', codes }); };
+
+  // ---------------- pointer input on the faceplate ----------------
+  let held = null;
+  function bindPointer(root) {
+    root.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('.key'); if (!b) return;
+      e.preventDefault(); audio();
+      if (held) release();
+      held = b; b.classList.add('down');
+      try { b.setPointerCapture(e.pointerId); } catch (x) {}
+      noteKeys([+b.dataset.code]);
+      send({ cmd: 'key', code: +b.dataset.code, down: true });
+    });
+    const release = () => { if (!held) return; held.classList.remove('down'); held = null; send({ cmd: 'key', down: false }); };
+    root.addEventListener('pointerup', release);
+    root.addEventListener('pointercancel', release);
+    root.addEventListener('lostpointercapture', release);
+    root.addEventListener('contextmenu', (e) => { if (e.target.closest('.key')) e.preventDefault(); });
+    // keyboard activation of focused faceplate buttons (Space/Enter) is handled by the global map instead
+  }
+
+  // ---------------- PC keyboard ----------------
+  function flash(code) { const el = keyEls.get(code); if (!el) return; el.classList.add('down'); setTimeout(() => el.classList.remove('down'), 110); }
+  function mapKey(e) {
+    const k = e.key;
+    const alpha = alphaMode();
+    if (k === 'Tab') return [SHIFT];
+    if (k === 'F2') return [K.USER];
+    if (k === 'F3') return [K.PRGM];
+    if (k === 'F4') return [K.ALPHA];
+    if (k === 'Backspace' || k === 'Delete' || k === 'Escape') return [BACK];
+    if (k === 'ArrowDown') return [K.SST];
+    if (k === 'ArrowUp') return [SHIFT, K.SST];
+    if (alpha) {
+      if (k === 'Enter') return [K.ALPHA];
+      if (/^[0-9]$/.test(k)) return [SHIFT, DIGIT[k]];
+      const ops = { '-': 0x14, '+': 0x15, '*': 0x16, '/': 0x17 };
+      if (ops[k]) return [SHIFT, ops[k]];
+      if (k === ' ') return [DIGIT[0]];
+      if (k === ',' || k === '.') return [DOT];
+      const u = k.length === 1 ? k.toUpperCase() : '';
+      if (LETTER[u]) return [LETTER[u]];
+      return null;
+    }
+    if (/^[0-9]$/.test(k)) return [DIGIT[k]];
+    switch (k) {
+      case '.': case ',': case 'Decimal': return [DOT];
+      case 'Enter': return [ENTER];
+      case '+': return [0x15]; case '-': return [0x14];
+      case '*': return [0x16]; case '/': return [0x17];
+      case '^': return [SHIFT, 0x30];
+      case '%': return [SHIFT, 0x31];
+      case '_': case '~': case '±': return [CHS];
+      case ' ': return [RS];
+    }
+    const u = k.length === 1 ? k.toUpperCase() : '';
+    if (LETTER[u] && /[A-Z]/.test(u)) return [LETTER[u]];
+    return null;
+  }
+  function onKeyDown(e) {
+    if (e.target && e.target.closest && e.target.closest('input,textarea,[contenteditable]')) return;
+    if (sheetOpen()) { if (e.key === 'Escape') closeSheets(); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'c') { e.preventDefault(); copyText(regs ? regs.X : ''); return; }
+      return; // let Ctrl+V reach the paste handler, keep other browser shortcuts
+    }
+    if (e.altKey) return;
+    if (!ready) return;
+    const codes = mapKey(e);
+    if (!codes) return;
+    e.preventDefault();
+    if (e.repeat && codes.length === 1 && codes[0] !== BACK && codes[0] !== K.SST) return;
+    codes.forEach(flash);
+    tap(codes);
+  }
+  function onPaste(e) {
+    if (!ready) return;
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!text) return;
+    e.preventDefault();
+    pasteText(text);
+  }
+  function pasteText(text) {
+    text = text.trim();
+    if (alphaMode()) {
+      const codes = [];
+      for (const ch of text.toUpperCase().slice(0, 24)) {
+        if (/[0-9]/.test(ch)) codes.push(SHIFT, DIGIT[ch]);
+        else if (ch === ' ') codes.push(DIGIT[0]);
+        else if (LETTER[ch]) codes.push(LETTER[ch]);
+        else if ('-+*/'.includes(ch)) codes.push(SHIFT, { '-': 0x14, '+': 0x15, '*': 0x16, '/': 0x17 }[ch]);
+      }
+      tap(codes); return;
+    }
+    if (/\n/.test(text) && /\b(LBL|END|RTN|STO|RCL|GTO|XEQ)\b/i.test(text)) { send({ cmd: 'import', text }); return; }
+    const v = parseNumber(text);
+    if (v === null) { toast('Clipboard does not hold a number'); return; }
+    tap(numberKeys(v));
+    toast('Pasted ' + text.slice(0, 24));
+  }
+  function parseNumber(t) {
+    t = t.replace(/[\s '’$€£¥]/g, '');
+    if (/^\(.*\)$/.test(t)) t = '-' + t.slice(1, -1);
+    if (t.includes('.') && t.includes(',')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+    else if (t.includes(',')) t = /,\d{3}(,\d{3})*$/.test(t) && !/^0,/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+    if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) return null;
+    const v = Number(t);
+    return isFinite(v) ? v : null;
+  }
+  function numberKeys(v) {
+    const codes = [];
+    const neg = v < 0; v = Math.abs(v);
+    let [m, e] = v.toExponential(9).split('e');
+    let exp = parseInt(e, 10);
+    m = m.replace(/\.?0+$/, '');
+    const digits = m.replace('.', '');
+    const pushDigits = (s) => { for (const ch of s) codes.push(ch === '.' ? DOT : DIGIT[ch]); };
+    if (v === 0) pushDigits('0');
+    else if (exp >= 0 && exp <= 9 && digits.length <= 10) {
+      const ip = digits.slice(0, exp + 1).padEnd(exp + 1, '0');
+      const fp = digits.slice(exp + 1);
+      pushDigits(ip + (fp ? '.' + fp : ''));
+    } else if (exp < 0 && exp >= -3 && digits.length - exp - 1 <= 10) {
+      pushDigits('.' + '0'.repeat(-exp - 1) + digits);
+    } else {
+      pushDigits(m); codes.push(EEX);
+      pushDigits(String(Math.abs(exp)));
+      if (exp < 0) codes.push(CHS);
+    }
+    if (neg) {
+      // CHS during mantissa entry: place it before EEX so the exponent sign is untouched
+      const ei = codes.indexOf(EEX);
+      if (ei >= 0) codes.splice(ei, 0, CHS); else codes.push(CHS);
+    }
+    return codes;
+  }
+
+  // ---------------- clipboard ----------------
+  async function copyText(t) {
+    if (!t) return;
+    const plain = t.replace(/^"|"$/g, '');
+    try { await navigator.clipboard.writeText(plain); toast('Copied ' + plain); }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = plain; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (x) {}
+      ta.remove(); toast(ok ? 'Copied ' + plain : 'Copy blocked here: ' + plain);
+    }
+  }
+
+  // ---------------- stack panel ----------------
+  function renderStack() {
+    if (!regs) return;
+    for (const n of ['T', 'Z', 'Y', 'X', 'L']) { const el = $('#r' + n); if (el && el.textContent !== regs[n]) { el.textContent = regs[n]; el.title = regs[n]; } }
+    const al = $('#rA'); if (al) al.textContent = regs.alpha || ' ';
+  }
+  function setStack(on) {
+    settings.stack = on; saveSettings();
+    fit.classList.toggle('with-stack', on);
+    $('#bStack').setAttribute('aria-pressed', on);
+    layout();
+    if (on) send({ cmd: 'refresh' });
+    growWindow(on);
+  }
+  // in the extension's own window, widen or narrow it to match
+  function growWindow(on) {
+    try {
+      if (window.chrome && chrome.windows && chrome.windows.getCurrent && !pipWin) {
+        chrome.windows.getCurrent(w => {
+          if (!w || w.type !== 'popup' || w.state !== 'normal') return;
+          const delta = on ? 244 : -244;
+          chrome.windows.update(w.id, { width: Math.max(300, w.width + delta) });
+        });
+      }
+    } catch (e) {}
+  }
+
+  // ---------------- layout: scale to fit the window ----------------
+  function layout() {
+    const doc = fit.ownerDocument;
+    const stage = fit.parentElement;
+    const W = stage.clientWidth, H = stage.clientHeight;
+    const nw = fit.scrollWidth || 356, nh = 730;
+    const s = Math.max(0.3, Math.min((W - 12) / nw, (H - 12) / nh));
+    fit.style.transform = 'translate(' + (-nw * s / 2) + 'px,' + (-nh * s / 2) + 'px) scale(' + s + ')';
+    void doc;
+  }
+
+  // ---------------- toast ----------------
+  let toastT = null;
+  function toast(t, ms) {
+    const el = $('#toast'); el.textContent = t; el.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms || Math.max(1800, t.length * 45));
+  }
+
+  // ---------------- sheets ----------------
+  const sheetOpen = () => !!appRoot.querySelector('.sheet.open');
+  function closeSheets() { $$('.sheet.open').forEach(s => s.classList.remove('open')); }
+  function openSheet(id) {
+    closeSheets(); $(id).classList.add('open');
+    if (id === '#menu') renderMenu();
+    if (id === '#progs') { $('#proglist').innerHTML = '<li>Reading memory…</li>'; send({ cmd: 'programs' }); }
+  }
+
+  let modules = [];
+  function renderMenu() {
+    $$('#speed button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === settings.speed)));
+    $('#swSound').setAttribute('aria-checked', settings.sound);
+    $('#swClock').setAttribute('aria-checked', settings.syncClock);
+    $('#swXmem').setAttribute('aria-checked', settings.extraXmem);
+    $('#swPrgm').setAttribute('aria-checked', settings.prgmHome);
+    const ul = $('#modlist'); ul.textContent = '';
+    const roms = LS.get(K_ROMS, []);
+    roms.forEach((r, i) => {
+      const li = document.createElement('li');
+      const s = document.createElement('span'); s.textContent = r.name;
+      li.appendChild(s);
+      if (i > 0 || roms.length > 1) {
+        const rm = document.createElement('button'); rm.className = 'btn'; rm.textContent = 'Remove'; rm.style.padding = '2px 8px';
+        rm.onclick = () => { const all = LS.get(K_ROMS, []); all.splice(i, 1); LS.set(K_ROMS, all); renderMenu(); restartSoon(); };
+        li.appendChild(rm);
+      }
+      ul.appendChild(li);
+    });
+    $('#confirmReset').hidden = true;
+  }
+  let restartT = null;
+  function restartSoon() { clearTimeout(restartT); restartT = setTimeout(async () => { await requestSave(); startEngine(); }, 150); }
+
+  function bindMenu() {
+    $('#bMenu').onclick = () => openSheet('#menu');
+    $('#bHelp').onclick = () => openSheet('#help');
+    $$('[data-close]').forEach(b => b.onclick = closeSheets);
+    $$('.sheet').forEach(s => s.addEventListener('pointerdown', e => { if (e.target === s) closeSheets(); }));
+    $$('#speed button').forEach(b => b.onclick = () => {
+      settings.speed = +b.dataset.v; saveSettings(); send({ cmd: 'settings', settings: { speed: settings.speed } }); renderMenu();
+    });
+    const sw = (id, key, after) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); renderMenu(); if (after) after(); }; };
+    sw('#swSound', 'sound', () => { if (!settings.sound) tone(0); else audio(); });
+    sw('#swClock', 'syncClock', () => send({ cmd: 'settings', settings: { syncClock: settings.syncClock } }));
+    sw('#swXmem', 'extraXmem', () => restartSoon());
+    sw('#swPrgm', 'prgmHome', () => send({ cmd: 'settings', settings: { prgmHome: settings.prgmHome } }));
+    $('#bAddMod').onclick = () => $('#file').click();
+    $('#bSync').onclick = () => { send({ cmd: 'syncClock' }); toast('Clock set to this computer\'s time'); };
+    $('#bReset').onclick = () => { $('#confirmReset').hidden = false; };
+    $('#bResetNo').onclick = () => { $('#confirmReset').hidden = true; };
+    $('#bResetYes').onclick = () => { send({ cmd: 'reset' }); closeSheets(); toast('Memory cleared'); };
+    $('#bForget').onclick = () => { LS.del(K_ROMS); LS.del(K_STATE); LS.set('hp41.autorom', 'removed'); if (worker) worker.terminate(); worker = null; ready = false; closeSheets(); startEngine(); toast('ROMs removed: back in Basic mode'); };
+    $('#bCopyX').onclick = () => copyText(regs && regs.X);
+    $('#bStack').onclick = () => setStack(!settings.stack);
+    $('#bPin').onclick = togglePip;
+    $$('#stack .cp').forEach(b => b.onclick = () => copyText(b.dataset.r === 'A' ? (regs && regs.alpha) : (regs && regs[b.dataset.r])));
+    $('#bPasteX').onclick = async () => {
+      try { const t = await navigator.clipboard.readText(); if (t) pasteText(t); }
+      catch (e) { toast('Press Ctrl+V to paste'); }
+    };
+  }
+
+  // ---------------- programs & memory files ----------------
+  let progList = [];
+  const safeName = (n) => (n || 'program').replace(/[^A-Za-z0-9 _.-]+/g, '_').trim() || 'program';
+  const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
+  function download(name, data, type) {
+    if (inFrame && typeof data === 'string') { copyText(data); toast('Downloads are blocked here, so it was copied instead'); return; }
+    const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
+    appRoot.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast('Saved ' + name);
+  }
+  function renderPrograms(list) {
+    progList = list || [];
+    const ul = $('#proglist'); ul.textContent = '';
+    if (!progList.length) { const li = document.createElement('li'); li.textContent = basicMode ? 'Programs need the HP-41CX ROM. Click "Load ROM" on the toolbar to add it.' : 'No programs yet.'; ul.appendChild(li); return; }
+    progList.forEach((p) => {
+      const li = document.createElement('li');
+      const s = document.createElement('span'); s.textContent = p.name + ' · ' + p.lines + ' lines';
+      const b = document.createElement('span');
+      const mk = (label, fn) => { const x = document.createElement('button'); x.className = 'btn'; x.style.padding = '2px 8px'; x.textContent = label; x.onclick = fn; b.append(x, ' '); };
+      mk('.txt', () => download(safeName(p.name) + '.txt', p.listing, 'text/plain'));
+      mk('.raw', () => download(safeName(p.name) + '.raw', new Uint8Array(p.raw), 'application/octet-stream'));
+      mk('Copy', () => copyText(p.listing));
+      li.append(s, b); ul.appendChild(li);
+    });
+  }
+  const allListing = () => progList.map(p => p.listing).join('\n');
+  async function loadProgramFile(f) {
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const head = new Uint8Array(await f.slice(0, 64).arrayBuffer());
+    const headText = String.fromCharCode.apply(null, head);
+    if (ext === 'h41' || ext === 'json' || /^\s*\{[\s\S]*"format"\s*:\s*"HP41CX-memory"/.test(headText)) {
+      try {
+        const j = JSON.parse(await f.text());
+        if (j.format !== 'HP41CX-memory' || !j.state) throw new Error('not an HP-41CX memory backup');
+        send({ cmd: 'loadMemory', state: j.state });
+      } catch (e) { toast(f.name + ': ' + e.message); }
+      return;
+    }
+    const binary = head.some(b => b === 0 || b >= 0xc0 && b !== 0xe2 && b !== 0xc3);
+    if (ext === 'raw' || (ext !== 'txt' && ext !== 'lst' && binary)) { const buf = await f.arrayBuffer(); send({ cmd: 'import', raw: buf, name: f.name }); return; }
+    send({ cmd: 'import', text: await f.text(), name: f.name });
+  }
+  function bindPrograms() {
+    $('#bProgs').onclick = () => openSheet('#progs');
+    $('#bSaveAll').onclick = () => { if (progList.length) download('HP41 programs.txt', allListing(), 'text/plain'); else toast('No programs to save'); };
+    $('#bCopyAll').onclick = () => { if (progList.length) copyText(allListing()); };
+    $('#bLoadProg').onclick = () => $('#pfile').click();
+    $('#bLoadMem').onclick = () => $('#pfile').click();
+    $('#bKeyIn').onclick = () => { const t = $('#progText').value; if (t.trim()) send({ cmd: 'import', text: t }); };
+    $('#bSaveMem').onclick = async () => {
+      await requestSave();
+      if (!latestState) { toast('Nothing to save yet'); return; }
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+      const name = 'HP41CX memory ' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.h41';
+      download(name, JSON.stringify({ format: 'HP41CX-memory', version: 1, saved: d.toISOString(), state: latestState }), 'application/json');
+    };
+    $('#pfile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadProgramFile(f); };
+  }
+
+  // ---------------- ROM loading ----------------
+  function bytesToB64(u8) { let s = ''; const CH_ = 0x8000; for (let i = 0; i < u8.length; i += CH_) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH_)); return btoa(s); }
+  function b64ToBytes(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function showDrop(err) {
+    $('#drop').classList.add('open');
+    $('#dropErr').textContent = err || '';
+  }
+  function pulseLoad() { const b = $('#bLoadRom'); if (!b || b.hidden) return; b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
+  async function fetchRom() {
+    const btn = $('#bFetch'); const old = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Downloading…'; $('#dropErr').textContent = '';
+    try {
+      const r = await fetch(ROM_URL, { cache: 'no-store' });
+      if (!r.ok) throw new Error('the server answered ' + r.status);
+      const buf = await r.arrayBuffer();
+      await addFiles([new File([buf], '41cx.mod')]);
+    } catch (e) {
+      $('#dropErr').textContent = 'Could not download the ROM (' + (e.message || e) + '). Check the internet connection, or download 41cx.mod yourself and click "Choose ROM file…".';
+    } finally { btn.disabled = false; btn.textContent = old; }
+  }
+  function hideDrop() { $('#drop').classList.remove('open', 'hover'); }
+
+  async function addFiles(files, auto) {
+    const progFiles = Array.from(files || []).filter(f => /\.(txt|lst|raw|h41|json)$/i.test(f.name));
+    if (progFiles.length && ready) { for (const f of progFiles) await loadProgramFile(f); }
+    files = Array.from(files || []).filter(f => /\.(mod|rom|bin)$/i.test(f.name) || f.size === 8192 || f.size === 5120);
+    if (!files.length) { if (!progFiles.length || !ready) toast('Drop .MOD/.ROM files, or programs (.txt/.raw)'); return; }
+    const parsed = [];
+    const errs = [];
+    for (const f of files) {
+      try {
+        const u8 = new Uint8Array(await f.arrayBuffer());
+        const head = String.fromCharCode.apply(null, u8.subarray(0, 200)).toLowerCase();
+        if (/<(!doctype|html|head|meta|script)/.test(head)) throw new Error(f.name + ' is a saved web page, not the ROM. Use "Get the ROM for me", or on GitHub open the file and click the download (raw) button.');
+        const img = window.HP41.parseImage(f.name, u8);
+        parsed.push({ name: f.name, b64: bytesToB64(u8), os: img.pages.some(p => p.page <= 2) });
+      } catch (e) { errs.push(e.message); }
+    }
+    if (!parsed.length) { if ($('#drop').classList.contains('open')) $('#dropErr').textContent = errs.join('\n'); else toast(errs[0]); return; }
+    let roms = LS.get(K_ROMS, []);
+    const newOs = parsed.some(p => p.os && /mod$/i.test(p.name)) || parsed.filter(p => p.os).length >= 3;
+    if (newOs) { roms = roms.filter(r => !r.os); LS.del(K_STATE); clearMemoryLost = true; }
+    for (const p of parsed) { roms = roms.filter(r => r.name !== p.name); roms.push(p); }
+    roms.sort((a, b) => (b.os ? 1 : 0) - (a.os ? 1 : 0));
+    if (!LS.set(K_ROMS, roms)) { toast('Could not store the ROM in this browser'); }
+    if (errs.length) toast(errs[0]);
+    else toast(auto ? 'HP-41CX ROM installed' : parsed.length === 1 ? 'Loaded ' + parsed[0].name : 'Loaded ' + parsed.length + ' files');
+    closeSheets();
+    if (worker && ready && !newOs) { await requestSave(); }
+    startEngine();
+  }
+  function bindDrop(doc) {
+    let depth = 0;
+    doc.addEventListener('dragenter', (e) => { if (hasFiles(e)) { e.preventDefault(); depth++; $('#drop').classList.add('open', 'hover'); } });
+    doc.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    doc.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth && ready) hideDrop(); else if (!depth) $('#drop').classList.remove('hover'); });
+    doc.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; $('#drop').classList.remove('hover'); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); else if (ready) hideDrop(); });
+  }
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+
+  // ---------------- always on top (Document Picture-in-Picture) ----------------
+  let pipWin = null;
+  async function togglePip() {
+    if (pipWin) { pipWin.close(); return; }
+    if (!('documentPictureInPicture' in window)) {
+      toast(window.top !== window ? 'Open the app in its own window to pin it on top' : 'This browser cannot pin windows on top');
+      return;
+    }
+    try {
+      const r = app.getBoundingClientRect();
+      pipWin = await window.documentPictureInPicture.requestWindow({ width: Math.round(Math.max(260, r.width)), height: Math.round(Math.max(420, r.height)) });
+    } catch (e) { toast('Could not open a floating window here'); pipWin = null; return; }
+    // copy styles
+    for (const s of document.querySelectorAll('style,link[rel=stylesheet]')) pipWin.document.head.appendChild(s.cloneNode(true));
+    pipWin.document.documentElement.dataset.theme = document.documentElement.dataset.theme || '';
+    pipWin.document.title = document.title;
+    pipWin.document.body.appendChild(app);
+    $('#away').classList.remove('open');
+    $('#pinned').hidden = false;
+    $('#bPin').setAttribute('aria-pressed', 'true');
+    bindDoc(pipWin);
+    new pipWin.ResizeObserver(layout).observe(app);
+    pipWin.addEventListener('pagehide', () => {
+      document.body.prepend(app);
+      $('#pinned').hidden = true;
+      $('#bPin').setAttribute('aria-pressed', 'false');
+      pipWin = null; setTimeout(layout, 0);
+    });
+    setTimeout(layout, 30);
+  }
+
+  // ---------------- one live copy across windows ----------------
+  let away = false;
+  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('hp41cx') : null;
+  const myId = Math.random().toString(36).slice(2);
+  async function claim() {
+    if (!bc) return;
+    bc.postMessage({ t: 'takeover', id: myId });
+    await new Promise(r => setTimeout(r, 350));   // let another copy save first
+  }
+  if (bc) bc.onmessage = async (e) => {
+    const m = e.data;
+    if (m.t === 'takeover' && m.id !== myId && worker) {
+      await requestSave();
+      if (latestState) saveState(latestState);
+      away = true;
+      if (worker) { worker.terminate(); worker = null; ready = false; }
+      $('#away').classList.add('open');
+    }
+  };
+
+  // ---------------- wiring ----------------
+  function bindDoc(win) {
+    win.document.addEventListener('keydown', onKeyDown);
+    win.document.addEventListener('paste', onPaste);
+    bindDrop(win.document);
+    win.addEventListener('resize', layout);
+  }
+
+  async function main() {
+    buildLcd(); buildKeys();
+    bindPointer($('#calc'));
+    bindMenu();
+    bindPrograms();
+    bindDoc(window);
+    $('#file').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+    $('#bChoose').onclick = () => $('#file').click();
+    $('#bFetch').onclick = fetchRom;
+    $('#bNotNow').onclick = () => { if (ready) hideDrop(); };
+    $('#bLoadRom').onclick = () => showDrop();
+    $('#bMenuRom').onclick = () => { closeSheets(); showDrop(); };
+    $('#bUseHere').onclick = async () => { away = false; $('#away').classList.remove('open'); await claim(); startEngine(); };
+    new ResizeObserver(layout).observe($('#stage'));
+    fit.classList.toggle('with-stack', !!settings.stack);
+    $('#bStack').setAttribute('aria-pressed', !!settings.stack);
+    if ('documentPictureInPicture' in window && window.top === window) $('#bPin').hidden = false;
+    layout();
+    // persist the latest snapshot when the window goes away
+    const flush = () => { if (latestState && !away) saveState(latestState); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { requestSave().then(flush); } });
+    await claim();
+    startEngine();
+    autoInstallRom();
+  }
+
+  // ---------------- built-in / automatic ROM ----------------
+  // A personal build ships the ROM inside the package (extension: rom/41cx.mod;
+  // single file: a base64 <script id="bundled-rom">). Otherwise the first start
+  // downloads 41cx.mod once. Either way the calculator is usable meanwhile in Basic mode.
+  const K_AUTO = 'hp41.autorom';
+  async function bundledRom() {
+    const tag = document.getElementById('bundled-rom');
+    if (tag && tag.textContent.trim()) return b64ToBytes(tag.textContent.trim()).buffer;
+    if (window.HP41_BUNDLED_ROM) {
+      try { const r = await fetch(window.HP41_BUNDLED_ROM); if (r.ok) return await r.arrayBuffer(); } catch (e) {}
+    }
+    return null;
+  }
+  async function autoInstallRom() {
+    if (LS.get(K_ROMS, []).length) return;
+    if (/[?&]noautorom\b/.test(location.search)) return;
+    const local = await bundledRom();
+    if (local) { await addFiles([new File([local], '41cx.mod')], true); return; }
+    if (LS.get(K_AUTO, null)) return;              // tried before or ROM removed on purpose: don't keep downloading
+    LS.set(K_AUTO, 'tried');
+    try {
+      toast('Installing the HP-41CX ROM…');
+      const r = await fetch(ROM_URL, { cache: 'no-store' });
+      if (!r.ok) throw new Error(String(r.status));
+      await addFiles([new File([await r.arrayBuffer()], '41cx.mod')], true);
+    } catch (e) {
+      toast('Offline: using Basic mode. Click "Load ROM" when you are online.');
+    }
+  }
+  main();
+}
+
+</script>
+</body>
+</html>

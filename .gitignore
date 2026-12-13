@@ -1,0 +1,14 @@
+# build output
+dist/
+# never commit HP ROM images
+roms/
+*.rom
+*.ROM
+*.mod
+*.MOD
+*.bin
+# test artifacts
+tests/shots/
+__pycache__/
+node_modules/
+.DS_Store

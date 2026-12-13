@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "HP-41CX Desktop Calculator",
+  "short_name": "HP-41CX",
+  "version": "1.0.0",
+  "description": "Runs the original HP-41CX ROM in its own window, with stack view, always-on-top mode and copy/paste for Excel.",
+  "action": {
+    "default_title": "Open the HP-41CX calculator (Ctrl+Shift+4)",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "commands": {
+    "open-calculator": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+4",
+        "mac": "Command+Shift+4"
+      },
+      "description": "Open or bring forward the calculator (works from any app while Chrome/Edge is running)",
+      "global": true
+    }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt5mEpcpNa+lvIS/KxhNqMRtngIw9dlihkZUrzVYjctZpEHG86IKUYCIc3Za1IMmkJNh+V2UJ40G+8CX3t5mGi/i6sDsuinvRIza6hEetRXcb8oOhcBPJvka6XlULmjQEzDJdTgP7KJNBaRM7UajPYwIIj8IcVVhb+yfOozEgvEbWnYt4GEbY80ciq5LRQhopDj+7Y0Kp1T/+UWXwbMikX9WKya0YJIl0ewX7xF+qigqBtWCZVF8qByq8JheOFbZqhbLFW0urwv/4mtPC1ngaA65KPSMuhs9JdUEVmIV/KoMQavtKDHy16nXEVXV6mbs5rOKKZht/WsGYmVVjc9z0EwIDAQAB"
+}
