@@ -34,10 +34,6 @@
 
 Prefer no install? Open `HP41CX.html` in Chrome or Edge.
 
-### The ROM (optional)
-
-On first start the calculator downloads the HP-41CX system ROM (`41cx.mod`, 32 KB) once from the [Nonpareil](https://github.com/brouhaha/nonpareil) project (`ncd/41c`) and is ready as a genuine HP-41CX. If it's offline, it opens in Basic mode (an RPN engine needing no ROM) with a **Load ROM** button. You can also load your own system `.MOD` (`41cx.mod`, `NUT-CX.MOD`) or the six `.ROM` files (`NUT0`, `NUT1`, `NUT2`, `XFUNS3`, `TIME`, `XFUNS5`). The HP-41 ROM is HP's copyrighted software and is never committed to this repository or included in release zips. Owners who want it built in can make a personal copy with `python3 scripts/build.py --with-rom path/to/41cx.mod` (see BUILDING-AND-TESTING). Application modules (Math, Advantage, …) can be added from `.MOD` files you own. HP-41C and HP-41CV system files also work.
-
 ## Documentation
 
 | Document | For |
