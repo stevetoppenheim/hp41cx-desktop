@@ -13,7 +13,6 @@
 ## Features
 
 - **The real thing:** a Nut CPU emulator runs HP's HP-41CX ROM, including Extended Functions, Extended Memory and the Time module with its clock and alarms. The ROM is fetched once on first start.
-- **Never stuck:** offline on first start, it opens in Basic mode (full RPN keyboard, functions, registers, flags, statistics, ALPHA) and offers **Load ROM** when you're back online.
 - **Ready to program:** PRGM always opens your own program memory, even if a module program was left stopped part-way (a setting, on by default).
 - **Desktop-ready:** opens in its own window with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> from any application, or floats **on top** of Excel, Word and everything else.
 - **Stack view:** T, Z, Y, X, LASTx and the ALPHA register at full 10-digit precision, beside the calculator.
