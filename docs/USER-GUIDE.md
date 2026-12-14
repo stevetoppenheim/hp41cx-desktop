@@ -39,11 +39,9 @@ The calculator window
 | `README.txt`              | A one-page quick start.                                                                                    |
 | `COPYING.txt`             | The GPL-3.0 licence for the emulator code.                                                                 |
 
-The public download doesn't include the HP-41 ROM (it is HP's software); instead the calculator fetches it automatically on first start (section 3). The **personal copy** (file name ending `PERSONAL-with-ROM`) has the ROM built in and works offline from the first click. It is for the owner's own use only: don't publish or share it.
-
 ## 2. Install (Chrome or Edge)
 
-You need Windows 10 or 11 with an up-to-date Google Chrome or Microsoft Edge. (It also works on a Mac or Linux with Chrome or Edge.)
+You need Windows 10/11, Mac or Linux with an up-to-date Google Chrome, Microsoft Edge or Safari. It also works on iPhone and iPads.
 
 1.  **Unzip** the download to a folder you'll keep, for example `Documents\HP41CX`. Don't leave it in the Downloads folder if you clean that out: the browser runs the extension from this folder.
 2.  **Open the extensions page.** In Chrome type `chrome://extensions` in the address bar; in Edge type `edge://extensions`.
@@ -57,28 +55,6 @@ Because it's installed in Developer mode rather than from the Chrome Web Store, 
 ## 3. First start: the HP-41CX ROM installs itself
 
 Click the calculator icon (or press Ctrl+Shift+4). There is nothing to set up.
-
-- **Personal copy (ROM built in).** The HP-41CX ROM is inside the extension. The calculator starts as a genuine HP-41CX straight away, even offline.
-- **Public download.** On the very first start the calculator fetches the HP-41CX ROM (`41cx.mod`, 32 KB) once from the open-source Nonpareil project on GitHub. It shows **HP-41CX ROM installed** and is ready, showing **0.0000**. From then on the ROM is stored in your browser and no further download happens.
-
-Either way, memory, programs and the clock are kept between sessions.
-
-### Basic mode (if the ROM can't be fetched)
-
-If the first start happens offline, the calculator opens in **Basic mode** instead of waiting, and the toolbar shows a **Load ROM** button. The built-in engine follows the HP-41's rules: RPN stack with automatic lift, LASTx, every function on the keyboard and its gold shifted functions, `STO`/`RCL` with register arithmetic, FIX/SCI/ENG, DEG/RAD/GRAD, flags, Σ+ statistics, ALPHA, and `XEQ` by name for the common functions.
-
-Programs, CATALOG, key assignments (ASN), Extended Functions and the time and alarm functions need the real ROM. Use one and the display shows **NEEDS ROM**, and the **Load ROM** button pulses.
-
-### Load the ROM by hand
-
-1.  Click **Load ROM** on the toolbar (or ☰ menu → **Load ROM…**).
-2.  Click **Get the ROM for me** when you're online, or click **Choose ROM file…** and pick one system **.MOD** (`41cx.mod` or `NUT-CX.MOD`) or the six **.ROM** files together (`NUT0`, `NUT1`, `NUT2`, `XFUNS3`, `TIME`, `XFUNS5`). You can also drag them onto the calculator.
-
-To go back to Basic mode on purpose, use ☰ menu → **Remove**; the calculator then won't fetch the ROM again by itself. Basic mode keeps its own memory.
-
-If you saved the ROM from GitHub with "Save link as…", you may have saved the web page instead of the file. The calculator recognises this and tells you.
-
-![First start: the calculator shows 0.0000 and the message HP-41CX ROM installed](img/first_start.png)
 
 First start: the ROM installs itself and the calculator is ready
 
