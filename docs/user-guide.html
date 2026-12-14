@@ -79,21 +79,6 @@ figcaption{font-size:9pt;color:#666;margin-top:3pt}
 <div class="two">
 <div>
 <p>Click the calculator icon (or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>). There is nothing to set up.</p>
-<ul>
-<li><b>Personal copy (ROM built in).</b> The HP-41CX ROM is inside the extension. The calculator starts as a genuine HP-41CX straight away, even offline.</li>
-<li><b>Public download.</b> On the very first start the calculator fetches the HP-41CX ROM (<code>41cx.mod</code>, 32 KB) once from the open-source Nonpareil project on GitHub. It shows <b>HP-41CX ROM installed</b> and is ready, showing <b>0.0000</b>. From then on the ROM is stored in your browser and no further download happens.</li>
-</ul>
-<p>Either way, memory, programs and the clock are kept between sessions.</p>
-<h3>Basic mode (if the ROM can't be fetched)</h3>
-<p>If the first start happens offline, the calculator opens in <b>Basic mode</b> instead of waiting, and the toolbar shows a <b>Load ROM</b> button. The built-in engine follows the HP-41's rules: RPN stack with automatic lift, LASTx, every function on the keyboard and its gold shifted functions, <code>STO</code>/<code>RCL</code> with register arithmetic, FIX/SCI/ENG, DEG/RAD/GRAD, flags, Σ+ statistics, ALPHA, and <code>XEQ</code> by name for the common functions.</p>
-<p>Programs, CATALOG, key assignments (ASN), Extended Functions and the time and alarm functions need the real ROM. Use one and the display shows <b>NEEDS ROM</b>, and the <b>Load ROM</b> button pulses.</p>
-<h3>Load the ROM by hand</h3>
-<ol>
-<li>Click <b>Load ROM</b> on the toolbar (or ☰ menu → <b>Load ROM…</b>).</li>
-<li>Click <b>Get the ROM for me</b> when you're online, or click <b>Choose ROM file…</b> and pick one system <b>.MOD</b> (<code>41cx.mod</code> or <code>NUT-CX.MOD</code>) or the six <b>.ROM</b> files together (<code>NUT0</code>, <code>NUT1</code>, <code>NUT2</code>, <code>XFUNS3</code>, <code>TIME</code>, <code>XFUNS5</code>). You can also drag them onto the calculator.</li>
-</ol>
-<p>To go back to Basic mode on purpose, use ☰ menu → <b>Remove</b>; the calculator then won't fetch the ROM again by itself. Basic mode keeps its own memory.</p>
-<p class="small">If you saved the ROM from GitHub with "Save link as…", you may have saved the web page instead of the file. The calculator recognises this and tells you.</p>
 </div>
 <figure style="flex:0 0 40%"><img src="img/first_start.png" alt="First start: the calculator shows 0.0000 and the message HP-41CX ROM installed"><figcaption>First start: the ROM installs itself and the calculator is ready</figcaption></figure>
 </div>
