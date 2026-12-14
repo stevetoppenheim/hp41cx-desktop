@@ -40,7 +40,6 @@ Prefer no install? Open `HP41CX.html` in Chrome or Edge.
 | [User guide](docs/USER-GUIDE.md) (also as a PDF in each release) | Installing and using the calculator |
 | [Architecture](docs/ARCHITECTURE.md) | How the emulator, UI and file formats work |
 | [Building and testing](docs/BUILDING-AND-TESTING.md) | Building the packages and running the test suites |
-| [Publishing](docs/PUBLISHING.md) | Releasing to GitHub, the Chrome Web Store, Edge Add-ons and hpcalc.org |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Credits](CREDITS.md) | |
 
 ## Building from source
