@@ -18,13 +18,7 @@ FIRST START
  - Click the icon or press Ctrl+Shift+4. That's it.
  - The HP-41CX ROM is installed for you: on the very first start the
    calculator downloads 41cx.mod (32 KB) once from the open-source
-   Nonpareil project and shows "HP-41CX ROM installed". It is stored in
-   your browser; no further downloads. (The PERSONAL copy has the ROM
-   built in and needs no internet at all.)
- - If the first start is offline, it opens in Basic mode (RPN keyboard,
-   functions, stack, registers, ALPHA). Click "Load ROM" on the toolbar,
-   then "Get the ROM for me" once you're online, or choose your own .MOD
-   (41cx.mod / NUT-CX.MOD) or the six .ROM files.
+   Nonpareil project and shows "HP-41CX ROM installed".  
  - Application modules (Math, Advantage, ...): menu -> Add module or ROM,
    using .MOD files of modules you own.
 
