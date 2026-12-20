@@ -1,258 +1,85 @@
-# GrowlerGrid
+# HP-41CX Desktop Calculator
 
-![GrowlerGrid 2.0: an EA-18G Growler tribute, hardened against ARTEX AI attack agents](docs/images/growlergrid-v2.0.0-1280x640.jpg)
+**The HP-41CX, back on your desktop.** It runs HP's original HP-41CX ROM on an emulation of the HP-41's Nut processor, instruction by instruction, so every function, program, alarm and error message behaves exactly as it does on the real calculator. The ROM installs itself on first start. It installs as a Chrome or Edge extension, opens in its own compact window with a global hotkey, and fits around everyday work in Excel and other programs.
 
-**Free, self-maintaining reactive defense for OPNsense, hardened against
-ARTEX-style autonomous AI attacks.**
+<p align="center"><img src="docs/img/stack.png" width="640" alt="The calculator with the stack view open"></p>
 
-GrowlerGrid turns an OPNsense firewall into a sensor that answers back. It
-detects an attack, denies the source at the edge, keeps time-stamped evidence,
-and shares the attacker with the community. It never hacks back.
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+![Version](https://img.shields.io/badge/version-1.0.0-c9a227)
+![Platforms](https://img.shields.io/badge/runs%20in-Chrome%20%7C%20Edge-1a2a3a)
 
-It is named after the EA-18G Growler, which doesn't hunt: it waits for an
-enemy radar to switch on, then denies it and pinpoints it. GrowlerGrid does
-the same with every port scan, password spray and exploit attempt that
-reaches your edge.
+**Website:** [opey.org/opeyit/hp41cx](https://www.opey.org/opeyit/hp41cx/) · **Try it in your browser:** [opey.org/opeyit/hp41cx-try-page](https://www.opey.org/opeyit/hp41cx-try-page/) · **User guide:** [docs/USER-GUIDE.md](docs/USER-GUIDE.md)
 
-Built from native OPNsense features plus one dependency-free Python daemon.
-No paid product, and no custom GUI plugin to break on upgrades.
+## Features
 
-https://github.com/user-attachments/assets/78c39601-8a5b-4dcc-914e-d65d222415b5
+- **The real thing:** a Nut CPU emulator runs HP's HP-41CX ROM, including Extended Functions, Extended Memory and the Time module with its clock and alarms. The ROM is fetched once on first start.
+- **Ready to program:** PRGM always opens your own program memory, even if a module program was left stopped part-way (a setting, on by default).
+- **Desktop-ready:** opens in its own window with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> from any application, or floats **on top** of Excel, Word and everything else.
+- **Stack view:** T, Z, Y, X, LASTx and the ALPHA register at full 10-digit precision, beside the calculator.
+- **Copy and paste:** <kbd>Ctrl</kbd>+<kbd>C</kbd> copies X; <kbd>Ctrl</kbd>+<kbd>V</kbd> keys in a number from Excel, including thousands separators, decimal commas, `(42)` negatives and exponents.
+- **Programs in and out:** save programs as text listings or standard `.raw` files (V41, Free42, DM41X) and load them back. Imports are keyed in by the ROM itself, so every line is assembled exactly as a real 41CX would.
+- **Continuous Memory:** state is saved as you work; full-memory backups go to a `.h41` file.
+- **Plug-in modules:** load application modules (`.MOD`) into ports 1–4.
+- **Faithful faceplate** with the gold shifted legends, blue ALPHA letters and a 14-segment LCD.
+- **Full PC keyboard support:** every blue letter is also its PC key.
+- **Runs at real speed** by default, or 2×, 10× or as fast as the PC allows.
+- **No telemetry.** The only network request is a single ROM download on first start. See [PRIVACY.md](PRIVACY.md).
 
-> **Version 2.0.0, "ARTEX-hardened".** ARTEX is an open-source framework that
-> lets LLM agents run reconnaissance, credential attacks and exploitation in
-> parallel. The agents retry when blocked and have been reported in real
-> intrusions since mid-2026. v2 was rebuilt and tested against it. See
-> [docs/ARTEX-ASSESSMENT.md](docs/ARTEX-ASSESSMENT.md) and the
-> [CHANGELOG](CHANGELOG.md).
+## Install
 
-## Why this matters now
+1. Download `HP41CX-Desktop-Calculator-v1.0.0.zip` from the [latest release](../../releases/latest) (or from [opey.org](https://www.opey.org/opeyit/wp-content/uploads/2026/12/HP41CX-Desktop-Calculator-v1.0.0.zip)) and unzip it somewhere permanent.
+2. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and choose the `HP41CX-extension` folder.
+3. Pin the icon, then open `chrome://extensions/shortcuts` and set *Open or bring forward the calculator* (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>) to **Global**.
 
-AI attack agents compress an intrusion from days into hours, and they don't
-stop when one address is blocked:
+Prefer no install? Open `HP41CX.html` in Chrome or Edge.
 
-- **Under 3 hours** from first contact to privileged access in some ARTEX
-  intrusions, per an FBI FLASH alert
-  ([eSecurity Planet](https://www.esecurityplanet.com/news/news-fbi-artex-ai-hacking-tool/)).
-- **91x** rise in AI-assisted intrusions from July to November 2026
-  ([CrowdStrike](https://www.crowdstrike.com/en-us/blog/rise-of-artex-how-security-leaders-must-respond/)).
-- **2,900 failed sign-ins a minute** at the peak of one ARTEX campaign, over
-  151,000 in total
-  ([Microsoft Threat Intelligence](https://microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse)).
+## Documentation
 
-The guidance has converged on the same answer: the FBI says defenders may want
-core containment to run automatically
-([Dark Reading](https://darkreading.com/identity-access-management-security/fbi-artex-human-speed-containment-measures)),
-Microsoft recommends deception built for AI agents plus rate limits and
-automatic isolation, and Amazon's decoy sensors have caught AI agents carrying
-ARTEX operational memories
-([SiliconReport](https://www.siliconreport.com/state-hackers-integrate-artex-ai-framework-microsoft-says)).
-GrowlerGrid is that answer for an OPNsense edge: decoys, behavior scoring and
-automatic, machine-speed containment, free and open source.
+| Document | For |
+|---|---|
+| [User guide](docs/USER-GUIDE.md) (also as a PDF in each release) | Installing and using the calculator |
+| [Architecture](docs/ARCHITECTURE.md) | How the emulator, UI and file formats work |
+| [Building and testing](docs/BUILDING-AND-TESTING.md) | Building the packages and running the test suites |
+| [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Credits](CREDITS.md) | |
 
-## How it protects against ARTEX
+## Building from source
 
-| What an ARTEX campaign does | What GrowlerGrid v2 does |
-| --- | --- |
-| Agents work in parallel and fast | Bans are enforced in pf within about a second, and the attacker's open connections are cut |
-| Retries when blocked, waits out bans | Offence memory: every return gets a longer ban (15 min → 1 h → 6 h → 24 h → 3 d → 7 d) |
-| Rotates addresses inside its provider's range | IPv6 is scored per /64; hostile hosts clustered in one /24 or /48 earn a prefix ban |
-| Sprays passwords, low and slow, from many IPs | Detects one username failing from many sources, and bans every source involved |
-| Maps the surface (port sweeps, path enumeration) | Fan-out detection, honey paths (`/.env`, `/.git/`, backups) and 404/401/403 burst scoring on web and API logs |
-| Mutates payloads to dodge signatures | Behavior-based evidence scoring, not static strings |
-| Floods noise to hide or to cause self-inflicted bans | Spoofable evidence is weak, capped at 1 h and rate-limited, and kept in its own memory pool |
-
-**Tested, not just claimed.** `simulate_artex.py` runs an adaptive ARTEX
-campaign: agents rotate addresses, wait out bans and retry, mutate, and spray.
-It runs alongside thousands of legitimate users, a spoofed-packet flood,
-forged alerts, hostile web pages, steered link scanners and persistent
-brute-forcers, and must pass 17 release gates. Results for 2.0.0:
-
-| | 1x barrage | 2x barrage |
-| --- | --- | --- |
-| Events | 1.22 M | 2.41 M |
-| ARTEX agents contained | 460 / 460 | 918 / 918 |
-| Time to ban after an agent's first real move, median / p95 | 0 s / 14.5 s | 0 s / 4.0 s |
-| Distributed-spray sources banned | 1,500 / 1,500 | 3,000 / 3,000 |
-| Legitimate clients falsely banned | 0 of 3,202 | 0 of 6,402 |
-| Framing and forgery targets banned | 0 of 202 | 0 of 202 |
-| Bans caused by 1 M / 2 M spoofed packets | 0 | 0 |
-| Innocent addresses in the shareable attacker report | 0 | 0 |
-| Log line → pf enforcement (real daemon) | ~0.2 s | ~0.2 s |
-
-The daemon soak test pushes 1.19 M log lines in 60 s at the real process. It
-keeps up (backlog cleared in about 1 s), stays under 80 MB of memory, enforces
-all 500 attackers, and bans none of the 2,000 legitimate clients. A 20-step
-lifecycle check runs the real daemon through start, enforce, report, unban,
-stop, restart and recovery. An independent reviewer attacked the code over 12
-rounds; every finding was fixed before release.
-
-These are simulations of the engine and daemon, not a test on your hardware.
-Run the on-box acceptance checklist in [TESTING.md](TESTING.md) before you rely
-on it.
-
-## The loop
-
-1. **Detect.** Five log sources:
-   - Suricata IDS/IPS alerts;
-   - an isolated decoy (tarpit);
-   - OPNsense firewall blocks;
-   - failed logins (sshd, web GUI, PAM);
-   - web/API access logs (HAProxy, nginx, Apache, Caddy).
-2. **Deny.** Each source is scored on its evidence over a sliding window. Once
-   the score crosses the threshold, the collector loads the ban into a pf table
-   and kills the attacker's states. CrowdSec runs alongside.
-3. **Attribute.** Every decision is logged with its evidence (score, evidence
-   kinds, confidence, offence count), and Suricata EVE, packet capture and
-   flow records give you time-stamped proof. `--report` turns the log into an
-   attacker report that flags **AI-agent (ARTEX-style) attackers**: sources
-   that hit you on several fronts, come back after bans, join a distributed
-   spray or rotate through a subnet.
-4. **Share.** CrowdSec reports to, and consumes, the community blocklist.
-   `--report --format abuseipdb` writes a ready-to-upload AbuseIPDB bulk
-   report, and `--format crowdsec` a `cscli decisions import` file. Only
-   attackers that pass strict rules are exported: addresses that kept
-   failing logins after being banned again and again, which no third party
-   can forge, cause or steer. Release gate G16 proves no innocent address
-   (real users, framed visitors, spoofed sources, steered link scanners)
-   leaks into a shared report, and G17 that persistent brute-forcers do get
-   shared.
-
-```
-gg-collectord.py --config /usr/local/etc/growlergrid/config.json --report
-gg-collectord.py --config ... --report --hours 24 --format abuseipdb > abuse.csv
-gg-collectord.py --config ... --report --format csv > attackers.csv
+```bash
+python scripts/build.py          # writes dist/: HP41CX.html, extension/, store zips, user zip, PDF guide
+node tests/run-tests.js          # 54 checks against the real ROM (set HP41_ROM=path/to/41cx.mod)
+node tests/basic-tests.js        # the built-in Basic mode engine (no ROM needed)
+node tests/prog-tests.js         # program listing and .raw round trips
 ```
 
-## Why it is safe
+Requirements: Python 3.9+ and Node.js 18+. Building the PDF guide and running the browser tests also need `pip install playwright` and Chrome. There is no other toolchain: the app is plain JavaScript, HTML and CSS with no dependencies.
 
-- **Can't lock you out.** Private, loopback, CGNAT, documentation and other
-  non-global addresses, and anything you whitelist, can never be banned. That
-  includes IPv4-mapped tricks and prefix bans that would overlap them.
-- **Hard to turn against you.**
-  - A single forged packet bans nothing.
-  - Forged alerts with no real session, a crafted username, or a fake
-    address planted in a web log don't get another address banned.
-  - A hostile web page can't get your visitors banned for long: browser-made
-    requests earn short bans (15 minutes, at most 1 hour for a source that
-    keeps coming back) and never a subnet ban.
-  - A forged *scan* can earn its forged source at most a 1-hour ban,
-    rate-limited (200 per minute, plus 20 per minute through an open
-    breaker), so whitelist the outside servers you depend on (DNS, NTP, VPN
-    peers). Whitelisted addresses are never banned.
-  - A crafted or padded log line can't stall the parser or hide the attacker
-    from it.
-- **Inward-only.** It never contacts an attacker and opens no sockets. It runs
-  only the local `pfctl`, with fixed arguments and no shell.
-- **Self-maintaining and bounded.** The log trims itself, bans decay, offence
-  memory expires after 30 days, every table has a hard cap, and an hourly
-  health check alerts you if a log source dies.
-
-See [SECURITY.md](SECURITY.md) for the security model.
-
-## Quick start
-
-On your OPNsense box, from the unpacked release:
+## Project layout
 
 ```
-sh deploy/install-opnsense.sh
+src/           emulator core (nut.js), Basic mode engine (basic41.js), program codec (programs.js), LCD charset,
+               background engine (worker-main.js), user interface (app.js, index.html, style.css)
+extension/     Manifest V3 files: manifest, background service worker, worker loader
+icons/         extension icons
+docs/          user guide (HTML source, Markdown, screenshots) and developer documents
+tests/         headless suites (Node) and browser suites (Playwright)
+scripts/       build script
 ```
 
-The installer runs the test suite on the box first, installs the service, and
-keeps any existing config and bans. Then add one alias and two floating rules,
-and edit your whitelist. Every click is in
-**[docs/INSTALL-OPNSENSE.md](docs/INSTALL-OPNSENSE.md)**.
+## HP-41 resources
 
-```
-gg-collectord.py --config /usr/local/etc/growlergrid/config.json --check    # validate + probe log sources
-gg-collectord.py --config /usr/local/etc/growlergrid/config.json --status   # active bans
-gg-collectord.py --config /usr/local/etc/growlergrid/config.json --unban 192.0.2.7
-```
+Links checked on 12 December 2026.
 
-Verify it yourself first (Python 3.8+, no dependencies):
+- **HP heritage:** [HP Virtual Museum: HP-41CX](https://www.hp.com/hpinfo/abouthp/histnfacts/museum/personalsystems/0043/index.html) · [HP Archives: the HP-41C in space](https://www.hewlettpackardhistory.com/item/ready-for-launch-the-hp-41c-in-space/) · [Smithsonian: the Shuttle HP-41C](https://airandspace.si.edu/collection-objects/calculator-hand-held-hp-41/nasm_A19890003000) · [Computer History Museum: April 12, 1981](https://www.computerhistory.org/tdih/april/12/)
+- **ROMs and emulators:** [Nonpareil](https://github.com/brouhaha/nonpareil) (`ncd/41c` holds the system ROM this calculator loads) · [V41](https://www.hpcalc.org/details/3695) · [HP41.org forum](https://forum.hp41.org/) · [41CL ROM archive](https://systemyde.com/hp41/archive.html)
+- **Manuals:** [HP-41CX Owner's Manual Vol. 1](https://literature.hpcalc.org/items/909) · [Vol. 2](https://literature.hpcalc.org/items/913) · [HP Calculator Literature](https://literature.hpcalc.org/) · [HP Calculator Archive](https://www.hpcalc.org/)
+- **Community:** [Museum of HP Calculators: HP-41](https://hpmuseum.org/hp41.htm) · [HP Forum](https://www.hpmuseum.org/forum/) · [HP Calculator Club: HP-41](https://hpcc.org/calculators/hp41.html) · [SwissMicros DM41X](https://www.swissmicros.com/products/dm41x)
 
-```
-python3 -m unittest -v        # 113 tests
-python3 simulate.py           # 200,000-event safety simulation
-python3 simulate_artex.py     # ARTEX barrage + 17 release gates (--quick for a short run)
-python3 stress_daemon.py      # soak test of the real daemon (Linux)
-python3 fuzz_parsers.py       # 300,000-line parser fuzzer
-python3 lifecycle_check.py    # real daemon: launch, stop, restart, unban, corrupt state, bad config
-```
+## Credits
 
-## Repository layout
-
-| Path | What it is |
-| --- | --- |
-| `growlergrid.py` | The engine: parsers, evidence scoring, ban table, prefix/ASN logic, emitter, pf enforcer |
-| `gg-collectord.py` | The daemon: tails logs, runs the engine, enforces, health checks, `--check/--status/--unban` |
-| `config.example.json` | Annotated example config |
-| `deploy/install-opnsense.sh` | Installer and upgrader for OPNsense |
-| `deploy/uninstall-opnsense.sh` | Uninstaller |
-| `deploy/gg-collectord` | FreeBSD/OPNsense rc.d service script |
-| `deploy/gg-collectord.service` | systemd unit (optional, separate Linux decoy host) |
-| `test_growlergrid.py` | 113 unit tests |
-| `simulate.py`, `simulate_artex.py`, `stress_daemon.py`, `fuzz_parsers.py`, `lifecycle_check.py` | Safety simulation, ARTEX barrage, daemon soak, fuzzer, daemon lifecycle |
-| `DESIGN.md` | Architecture, threat model, the full Growler recipe |
-| `TESTING.md` | What is tested here, the latest results, the on-box acceptance checklist |
-| `docs/` | Install guide, ARTEX assessment, GitHub release steps, article, community write-up |
-| `CHANGELOG.md`, `SECURITY.md`, `VERSION`, `LICENSE` | Release notes, security policy, version, MIT license |
-
-## Upgrading from v1
-
-Run the installer; it keeps your config and bans, and backs up the v1 files.
-v1 configs run unchanged (file mode). To get second-level enforcement and the
-state kill, set `"enforce": {"mode": "pfctl"}` and switch the alias to
-External (advanced). [docs/INSTALL-OPNSENSE.md](docs/INSTALL-OPNSENSE.md)
-covers it.
-
-## Honest limits
-
-- It's a strong layer, not a silver bullet. It doesn't replace patching, MFA,
-  or keeping management interfaces off the internet.
-- A source IP proves the last hop, not the human behind it.
-- An attacker with endless clean, unrelated addresses that each stay under
-  every threshold is not stopped by GrowlerGrid alone.
-- The pf, Suricata and CrowdSec integration must be validated on your own
-  hardware ([TESTING.md](TESTING.md)).
-
-## No hacking back
-
-GrowlerGrid acts only on traffic that comes to you, on your own equipment.
-Reaching into another computer without authorization is barred for private
-parties under laws such as the U.S. Computer Fraud and Abuse Act, and it
-usually hits an innocent, hijacked machine anyway.
-
-## Get GrowlerGrid
-
-1. Download `growlergrid-2.0.0.zip` from the
-   [latest release](https://github.com/stevetoppenheim/growlergrid/releases/latest)
-   and check it against its `.sha256`.
-2. Follow [docs/INSTALL-OPNSENSE.md](docs/INSTALL-OPNSENSE.md): one installer,
-   one alias, two floating rules.
-3. Run the on-box checklist in [TESTING.md](TESTING.md), then tell us how it
-   went. If GrowlerGrid helps you, star the repo so other OPNsense users find it.
-
-## Contributing
-
-This is a community project. The most useful contributions:
-- run the on-box acceptance checklist and report your results;
-- add parsers for more log sources;
-- add TLS fingerprint (JA3/JA4) scoring;
-- share Suricata tuning.
-
-Open an issue or a pull request. Report security problems privately (see
-[SECURITY.md](SECURITY.md)).
-
-Project page: https://www.opey.org/opeyit/growlergrid/
-
-## Related projects
-
-From the same author:
-
-- **[cryptsecure](https://www.opey.org/opeyit/cryptsecure/)** - an offline Windows app for RSA + AES hybrid encryption of files and messages, where your private key is a portable `.pem` file you own and control, not a black box (with an Outlook and Word add-in).
-- **[cryptsecure-broker](https://www.opey.org/opeyit/cryptsecure-broker/)** - a self-hosted WordPress plugin that brokers end-to-end encrypted file exchange between parties (invite, deposit, pickup, recall, hash-chained audit log) while the server never sees plaintext.
+The Nut CPU, LCD driver and Phineas timer emulation are a JavaScript port of Eric Smith's [Nonpareil](https://github.com/brouhaha/nonpareil) simulator (GPL-3.0). See [CREDITS.md](CREDITS.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright © 2026 Steve Oppenheim, [Opey's IT](https://opey.org/opeyit). Licensed under the **GNU General Public License v3.0 only**; see [LICENSE](LICENSE).
+
+*HP, HP-41 and HP-41CX are trademarks of HP Inc. This is an independent, non-commercial tribute by a former HP employee and is not affiliated with or endorsed by HP. No HP software is distributed with this project.*
